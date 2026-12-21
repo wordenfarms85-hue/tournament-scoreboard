@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hole Board</title>
-<link rel="stylesheet" href="style.css?v=202612211401">
+<link rel="stylesheet" href="style.css?v=202612211414">
 <style>
   /* Sunlight mode: black on white, heavier type, for tablets outdoors */
   body.board.sun { background: #fff; color: #000; }
@@ -32,6 +32,10 @@
   .prize-full .t { font-size: 4vh; font-weight: 900; letter-spacing: .15em; text-transform: uppercase; }
   .prize-full .p { font-size: 11vh; font-weight: 900; line-height: 1.05; margin: 2vh 0; }
   .prize-full .s { font-size: 3.6vh; } .prize-full .l { font-size: 4.4vh; font-weight: 800; margin-top: 2vh; }
+  .sponsor-full .logo { background: #fff; border-radius: 2vh; padding: 2.5vh 3vw; margin: 2vh 0 1vh; box-shadow: 0 1vh 4vh rgba(0,0,0,.3); }
+  .sponsor-full .logo img { display: block; max-width: 60vw; max-height: 38vh; object-fit: contain; }
+  .sponsor-full .name.small { font-size: 6vh; margin: 1vh 0; }
+  .bar-logo { height: 5vh; max-width: 18vw; object-fit: contain; background: #fff; border-radius: .6vh; padding: .3vh .5vw; vertical-align: middle; margin: 0 .6vw; }
   .tip { position: fixed; right: 1vw; top: 18vh; background: rgba(0,0,0,.7); color: #fff; padding: .8vh 1.2vw;
     border-radius: 1vh; font-size: 1.8vh; z-index: 40; }
 </style>
@@ -48,10 +52,10 @@
   <div class="bd-spons" id="spons"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211401"></script>
-<script src="brand.js?v=202612211401"></script>
-<script src="courses.js?v=202612211401"></script>
-<script src="common.js?v=202612211401"></script>
+<script src="config.js?v=202612211414"></script>
+<script src="brand.js?v=202612211414"></script>
+<script src="courses.js?v=202612211414"></script>
+<script src="common.js?v=202612211414"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
@@ -178,11 +182,14 @@ function renderPrize(sc) {
     ${p.sponsor ? `<div class="s">Sponsored by ${esc(p.sponsor)}</div>` : ''}
     <div class="l">${p.leader ? `Current leader: ${esc(p.leader)}${p.measure ? ' · ' + esc(p.measure) : ''}` : p.type === 'hio' ? 'Make an ace to win!' : 'No leader yet'}</div></div>`;
 }
+let LOGOS = {}, LOGO_VER = -1;
+function logoFor(name) { return LOGOS[logoKey(name)] || ''; }
 function renderSponsor(sc) {
-  const h = (sc && sc.hole) || HOLE, sp = sponsorFor(S, h);
+  const h = (sc && sc.hole) || HOLE, sp = sponsorFor(S, h), lg = logoFor(sp.name);
   return `<div class="sponsor-full" style="background:${esc(sp.color || '#2e7d32')}">
     <div class="pre">Hole ${h} sponsored by</div>
-    <div class="name">${esc(sp.name)}</div>
+    ${lg ? `<div class="logo"><img src="${esc(lg)}" alt="${esc(sp.name)}"></div>` : ''}
+    <div class="name${lg ? ' small' : ''}">${esc(sp.name)}</div>
     <div class="tag">${esc(sp.tagline || '')}</div></div>`;
 }
 
@@ -234,8 +241,9 @@ function renderStatic(s) {
   const sps = [...new Map(hs.map(h => [h, sponsorFor(s, h)]).filter(([, x]) => x).map(([h, x]) => [x.name, { h, x }])).values()];
   const bar = document.getElementById('spons');
   bar.style.background = sps.length ? (sps[0].x.color || '#2e7d32') : '#000';
-  bar.innerHTML = sps.length === 1 ? `<small>Hole ${hs.length > 1 ? hs.join(' & ') : sps[0].h} sponsor</small> ${esc(sps[0].x.name)}`
-    : sps.map(({ h, x }) => `<small>#${h}</small> ${esc(x.name)}`).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+  const lgImg = x => logoFor(x.name) ? `<img class="bar-logo" src="${esc(logoFor(x.name))}" alt="">` : '';
+  bar.innerHTML = sps.length === 1 ? `<small>Hole ${hs.length > 1 ? hs.join(' & ') : sps[0].h} sponsor</small> ${lgImg(sps[0].x)} ${esc(sps[0].x.name)}`
+    : sps.map(({ h, x }) => `<small>#${h}</small> ${lgImg(x)} ${esc(x.name)}`).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
 }
 
 poll(s => {
@@ -250,6 +258,10 @@ poll(s => {
     return;
   }
   const fb = document.querySelector('.freeboard'); if (fb) fb.remove();
+  if (s.event.logosVer !== LOGO_VER) {
+    LOGO_VER = s.event.logosVer;
+    loadLogos().then(l => { LOGOS = l; if (S) { renderStatic(S); show(); } }).catch(() => {});
+  }
   S = s;
   renderStatic(s);
   const prevType = screens[idx] && screens[idx].type;

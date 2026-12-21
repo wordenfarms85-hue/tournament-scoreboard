@@ -28,6 +28,12 @@ async function rest(path) {
   return r.json();
 }
 class NetworkError extends Error {}
+// Sponsor logos are kept out of the main poll; boards and admin load them only when they change.
+async function loadLogos() {
+  const rows = await rest('sponsor_logos?select=name_key,data,events!inner(slug)&events.slug=eq.' + encodeURIComponent(EVENT));
+  const out = {}; for (const r of rows) out[r.name_key] = r.data; return out;
+}
+function logoKey(name) { return String(name || '').trim().toLowerCase(); }
 async function rpc(name, args) {
   let r;
   try {
@@ -98,7 +104,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
   const event = {
     name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
     skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
-    rounds, currentRound: cur, plan: ev.plan || 'free',
+    rounds, currentRound: cur, plan: ev.plan || 'free', logosVer: ev.logos_ver || 0,
     mulligans: ev.mulligans || { enabled: false }, prizes: ev.prizes || {},
   };
   const usedBy = {};

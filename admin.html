@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612211401">
+<link rel="stylesheet" href="style.css?v=202612211414">
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="events.html">Home</a></header>
@@ -127,8 +127,10 @@
     <div class="card" data-paid="Hole sponsors">
       <h2>Sponsors</h2>
       <div class="row"><div><label>Title sponsor (fills holes with no sponsor)</label><input id="tsName"></div>
-        <div><label>Tagline</label><input id="tsTag"></div></div>
-      <table style="margin-top:10px"><thead><tr><th style="width:40px">#</th><th>Hole sponsor</th><th>Tagline</th><th style="width:70px">Color</th></tr></thead>
+        <div><label>Tagline</label><input id="tsTag"></div>
+        <div><label>Logo</label><div class="lgcell" id="tsLogo"></div></div></div>
+      <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Logos match by sponsor name, so a sponsor on several holes only needs one upload. PNG with a clear background looks best.</p>
+      <table style="margin-top:10px"><thead><tr><th style="width:40px">#</th><th>Hole sponsor</th><th>Tagline</th><th style="width:70px">Color</th><th style="width:150px">Logo</th></tr></thead>
       <tbody id="spons"></tbody></table>
     </div>
 
@@ -140,10 +142,10 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211401"></script>
-<script src="brand.js?v=202612211401"></script>
-<script src="courses.js?v=202612211401"></script>
-<script src="common.js?v=202612211401"></script>
+<script src="config.js?v=202612211414"></script>
+<script src="brand.js?v=202612211414"></script>
+<script src="courses.js?v=202612211414"></script>
+<script src="common.js?v=202612211414"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -223,8 +225,60 @@ function fill(state) {
     const s = D.sponsors[String(i + 1)] || {};
     return `<tr><td>${i + 1}</td><td><input data-sn="${i + 1}" value="${esc(s.name || '')}"></td>
       <td><input data-st="${i + 1}" value="${esc(s.tagline || '')}"></td>
-      <td><input data-sc="${i + 1}" type="color" value="${esc(s.color || '#2e7d32')}" style="padding:2px;height:36px"></td></tr>`;
+      <td><input data-sc="${i + 1}" type="color" value="${esc(s.color || '#2e7d32')}" style="padding:2px;height:36px"></td>
+      <td class="lgcell" data-lgh="${i + 1}"></td></tr>`;
   }).join('');
+  drawLogos(); loadLogos().then(l => { LOGOS = l; drawLogos(); }).catch(() => {});
+}
+
+// ---------- sponsor logos ----------
+let LOGOS = {};
+function logoNameFor(cell) {
+  return cell.id === 'tsLogo' ? $('tsName').value : document.querySelector(`[data-sn="${cell.dataset.lgh}"]`).value;
+}
+function drawLogos() {
+  const locked = D && D.event.plan !== 'pro';
+  document.querySelectorAll('.lgcell').forEach(cell => {
+    const name = logoNameFor(cell).trim(), lg = LOGOS[logoKey(name)];
+    if (!name) { cell.innerHTML = '<small style="color:var(--muted)">Name first</small>'; return; }
+    cell.innerHTML = (lg ? `<img src="${esc(lg)}" alt="" style="height:32px;max-width:80px;object-fit:contain;background:#fff;border-radius:4px;padding:2px;vertical-align:middle">` : '') +
+      ` <label class="btn ghost sm" style="display:inline-block;margin:0;cursor:pointer">${lg ? 'Change' : 'Upload'}<input type="file" accept="image/*" hidden ${locked ? 'disabled' : ''}></label>` +
+      (lg ? ` <button class="ghost sm" title="Remove logo" ${locked ? 'disabled' : ''}>✕</button>` : '');
+    const inp = cell.querySelector('input[type=file]'), rm = cell.querySelector('button');
+    inp.onchange = () => inp.files[0] && uploadLogo(name, inp.files[0]);
+    if (rm) rm.onclick = () => saveLogo(name, '');
+  });
+}
+document.addEventListener('input', e => { if (e.target.matches('[data-sn], #tsName')) drawLogos(); });
+
+function shrinkImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 600 / img.width, 300 / img.height);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let d = c.toDataURL('image/webp', 0.85);
+      if (!d.startsWith('data:image/webp')) d = c.toDataURL('image/png');
+      res(d);
+    };
+    img.onerror = () => rej(new Error('Could not read that image'));
+    img.src = url;
+  });
+}
+async function uploadLogo(name, file) {
+  const m = $('saveMsg');
+  try { m.textContent = 'Uploading logo…'; m.className = 'msg'; await saveLogo(name, await shrinkImage(file)); }
+  catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+}
+async function saveLogo(name, data) {
+  const m = $('saveMsg');
+  const r = await rpc('set_sponsor_logo', { p_slug: EVENT, p_pin: PIN, p_name: name, p_data: data });
+  if (r && r.ok === false) { m.textContent = r.error; m.className = 'msg err'; return; }
+  LOGOS = await loadLogos(); drawLogos();
+  m.textContent = data ? `Logo saved for ${name} ✓ Remember to save the event if you changed sponsor names.` : 'Logo removed ✓'; m.className = 'msg ok';
 }
 
 const FREE_TEAMS = 4;
