@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free casual round</title>
+<link rel="stylesheet" href="style.css?v=202612211401">
+<style>
+  .teams4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 560px) { .teams4 { grid-template-columns: 1fr; } }
+  .perks { margin: 0; padding-left: 18px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<header class="top"><h1>Free casual round</h1></header>
+<div class="wrap">
+  <div class="card">
+    <h2>Playing with buddies?</h2>
+    <ul class="perks">
+      <li>Up to 4 teams or foursomes, one day</li>
+      <li>Everyone scores on their own phone, no app</li>
+      <li>Live leaderboard and skins</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Set up your round</h2>
+    <label>Round name</label>
+    <input id="name" placeholder="Saturday skins at Prairie Pines" maxlength="80">
+    <div class="row">
+      <div><label>Course</label><select id="course"><option value="">Loading courses…</option></select></div>
+      <div><label>Tee</label><select id="tee"><option value="">—</option></select></div>
+    </div>
+    <label>Teams (up to 4)</label>
+    <div class="teams4">
+      <input data-team placeholder="Team 1">
+      <input data-team placeholder="Team 2">
+      <input data-team placeholder="Team 3">
+      <input data-team placeholder="Team 4">
+    </div>
+    <label>PIN (4+ digits, so only you can change the round)</label>
+    <input id="pin" inputmode="numeric" maxlength="12">
+    <div class="btns" style="margin-top:12px"><button id="go" onclick="start()">Start free round</button></div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card links">
+    <a href="index.html#pricing"><b>Running a tournament?</b> Hole boards, sponsors, mulligans, prizes and more teams come with paid events</a>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=202612211401"></script>
+<script src="brand.js?v=202612211401"></script>
+<script src="courses.js?v=202612211401"></script>
+<script src="common.js?v=202612211401"></script>
+<script>
+const $ = id => document.getElementById(id);
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let COURSES = [];
+
+(async () => {
+  try { COURSES = await listCourses(); } catch (e) { COURSES = []; }
+  $('course').innerHTML = '<option value="">Any course (standard par 72)</option>' +
+    COURSES.map(c => `<option value="${c.id}">${escH(c.name)}${c.city ? ' – ' + escH(c.city) : ''}</option>`).join('');
+  if (COURSES.length === 1) { $('course').value = COURSES[0].id; }
+  drawTees();
+})();
+$('course').onchange = drawTees;
+function drawTees() {
+  const c = COURSES.find(x => x.id === $('course').value);
+  $('tee').innerHTML = c ? (c.tees || []).map(t => `<option>${escH(t.name)}</option>`).join('') : '<option value="">—</option>';
+}
+
+async function start() {
+  const m = $('msg'), btn = $('go');
+  const teams = [...document.querySelectorAll('[data-team]')].map(i => i.value.trim()).filter(Boolean);
+  const pin = $('pin').value.trim();
+  m.className = 'msg';
+  if (teams.length < 1) { m.textContent = 'Add at least one team.'; m.className = 'msg err'; return; }
+  if (pin.length < 4) { m.textContent = 'PIN needs at least 4 digits.'; m.className = 'msg err'; return; }
+  btn.disabled = true; m.textContent = 'Setting up…';
+  try {
+    const r = await rpc('create_event', { p_name: $('name').value.trim() || 'Casual round', p_pin: pin });
+    const slug = r.slug;
+    if ($('course').value) await rpc('set_event_course', { p_slug: slug, p_pin: pin, p_course: $('course').value, p_tee: $('tee').value || '' });
+    const g = await rpc('admin_get', { p_slug: slug, p_pin: pin });
+    const e = g.event;
+    const res = await rpc('admin_save', { p_slug: slug, p_pin: pin, p_data: {
+      event: { name: e.name, format: 'Scramble', pars: e.pars, skins: true, carryover: true, skinValue: 0,
+        requireTeamCode: false, scoreMode: 'self', rounds: 1, currentRound: 1 },
+      teams: teams.map((name, i) => ({ name, startHole: 1, code: String(1000 + Math.floor(Math.random() * 9000)) })),
+      sponsors: {}, titleSponsor: {} } });
+    if (res && res.ok === false) throw new Error(res.error || 'Could not save teams');
+    sessionStorage.setItem('pin', pin);
+    location.href = 'events.html?e=' + encodeURIComponent(slug);
+  } catch (err) {
+    m.textContent = err.message; m.className = 'msg err'; btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Owner</title>
+<link rel="stylesheet" href="style.css?v=202612211401">
+<style>
+  .evrow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .evrow small { color: var(--muted); }
+  .pill { font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 99px; }
+  .pill.pro { background: var(--gold); color: #1c1600; } .pill.free { background: var(--line); color: var(--text); }
+</style>
+</head>
+<body>
+<header class="top"><h1>Owner</h1><a href="events.html">Events</a></header>
+<div class="wrap">
+  <div class="card" id="login">
+    <h2>Owner key</h2>
+    <input id="key" type="password" autocomplete="off" placeholder="xxxxx-xxxxx-xxxxx-xxxxx">
+    <label style="margin-top:8px"><input type="checkbox" id="remember" checked> Remember on this device</label>
+    <div class="btns" style="margin-top:10px"><button onclick="signIn()">Open</button></div>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <div id="panel" style="display:none">
+    <div class="card">
+      <h2>Set up a paid event</h2>
+      <p style="color:var(--muted);margin-top:0">After a customer pays, create their event here and email them the code and PIN.</p>
+      <div class="row">
+        <div><label>Event name</label><input id="newName" placeholder="Burlington Charity Scramble"></div>
+        <div><label>Admin PIN for the organizer</label><input id="newPin" inputmode="numeric"></div>
+      </div>
+      <div class="btns" style="margin-top:10px"><button onclick="createPaid()">Create paid event</button></div>
+      <div class="msg" id="newMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Upgrade an existing event</h2>
+      <p style="color:var(--muted);margin-top:0">For a free round that paid with the Upgrade button. The event code is on the Stripe payment.</p>
+      <div class="row"><div><label>Event code</label><input id="upCode" autocapitalize="none"></div></div>
+      <div class="btns" style="margin-top:10px"><button onclick="setPlan($('upCode').value, 'pro')">Make it paid</button></div>
+      <div class="msg" id="upMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>All events</h2>
+      <div id="list" style="color:var(--muted)">Loading…</div>
+    </div>
+    <div class="card">
+      <h2>Leagues</h2>
+      <div id="leagues" style="color:var(--muted)"></div>
+      <p style="margin:10px 0 0"><a href="league-admin.html">Create or run a league</a></p>
+    </div>
+    <div class="card links">
+      <a href="#" onclick="localStorage.removeItem('ownerKey');location.reload();return false"><b>Sign out on this device</b></a>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js?v=202612211401"></script>
+<script src="brand.js?v=202612211401"></script>
+<script src="common.js?v=202612211401"></script>
+<script>
+const $ = id => document.getElementById(id);
+const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let KEY = localStorage.getItem('ownerKey') || '';
+
+async function signIn() {
+  const k = $('key').value.trim() || KEY;
+  const r = await rpc('owner_list', { p_key: k });
+  if (!r.ok) { $('loginMsg').textContent = r.error; $('loginMsg').className = 'msg err'; return; }
+  KEY = k;
+  if ($('remember').checked) localStorage.setItem('ownerKey', k);
+  $('login').style.display = 'none'; $('panel').style.display = '';
+  draw(r);
+}
+
+async function refresh() { const r = await rpc('owner_list', { p_key: KEY }); if (r.ok) draw(r); }
+
+function draw(r) {
+  const base = location.href.replace(/[^/]*$/, '');
+  $('list').innerHTML = r.events.length ? r.events.map(e => `<div class="evrow">
+      <div><b>${escH(e.name)}</b><br><small>${escH(e.slug)} · ${e.teams} teams · ${new Date(e.created).toLocaleDateString()}</small></div>
+      <span class="pill ${e.plan}">${e.plan === 'pro' ? 'PAID' : 'FREE'}</span>
+      <div class="btns"><a class="btn ghost sm" href="events.html?e=${encodeURIComponent(e.slug)}">Open</a>
+        <button class="ghost sm" onclick="setPlan('${escH(e.slug)}', '${e.plan === 'pro' ? 'free' : 'pro'}')">${e.plan === 'pro' ? 'Make free' : 'Make paid'}</button></div>
+    </div>`).join('') : 'No events yet.';
+  $('leagues').innerHTML = r.leagues.length ? r.leagues.map(l =>
+    `<div class="evrow" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${escH(l.name)}</b><br><small>${escH(l.slug)}</small></div>
+     <a class="btn ghost sm" href="league.html?l=${encodeURIComponent(l.slug)}">Open</a></div>`).join('') : 'No leagues yet.';
+}
+
+async function createPaid() {
+  const m = $('newMsg');
+  const name = $('newName').value.trim(), pin = $('newPin').value.trim();
+  if (!name || pin.length < 4) { m.textContent = 'Need a name and a PIN of 4+ digits.'; m.className = 'msg err'; return; }
+  const r = await rpc('owner_create_event', { p_key: KEY, p_name: name, p_pin: pin, p_plan: 'pro' });
+  if (!r.ok) { m.textContent = r.error || 'Could not create'; m.className = 'msg err'; return; }
+  const base = location.href.replace(/[^/]*$/, '');
+  m.innerHTML = `Created ✓ Send the organizer:<br>Event code <b>${escH(r.slug)}</b>, PIN <b>${escH(pin)}</b><br>
+    Admin: <a href="admin.html?e=${encodeURIComponent(r.slug)}">${escH(base)}admin.html?e=${escH(r.slug)}</a>`;
+  m.className = 'msg ok'; $('newName').value = ''; $('newPin').value = '';
+  refresh();
+}
+
+async function setPlan(slug, plan) {
+  const m = $('upMsg');
+  const r = await rpc('owner_set_plan', { p_key: KEY, p_slug: slug, p_plan: plan });
+  m.textContent = r.ok ? `${slug} is now ${plan === 'pro' ? 'paid' : 'free'} ✓` : r.error; m.className = 'msg ' + (r.ok ? 'ok' : 'err');
+  refresh();
+}
+
+if (KEY) { $('key').value = ''; signIn(); }
+</script>
+</body>
+</html>

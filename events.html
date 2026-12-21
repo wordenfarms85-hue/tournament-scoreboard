@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live Tournament Scoring</title>
-<link rel="stylesheet" href="style.css?v=202612211357">
+<title>Tournament scoring</title>
+<link rel="stylesheet" href="style.css?v=202612211401">
 <style>
   #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
   #qr img, #qr svg { display: block; width: 220px; height: 220px; }
@@ -31,12 +31,17 @@
       <a href="league.html"><b>Weekly league</b> — 4-player teams, A/B/C/D matchups, handicaps and season standings</a>
     </div>
     <div class="card">
-      <h2>Start a new event</h2>
-      <label>Event name</label><input id="newName" placeholder="Burlington Charity Scramble">
-      <label>Admin PIN (6+ digits recommended – you'll need it to run the event)</label>
-      <input id="newPin" inputmode="numeric">
-      <div class="btns" style="margin-top:10px"><button onclick="createEvent()">Create event</button></div>
-      <div class="msg" id="newMsg"></div>
+      <h2>Book a tournament</h2>
+      <p style="color:var(--muted);margin-top:0">Pick a package. Once it's paid, Mulligan Outfitters sets up your event and emails you the event code and PIN within a day.</p>
+      <div class="btns">
+        <a class="btn" href="https://buy.stripe.com/fZubJ1b2k7VMdZff6scjS00">Live scoring – $99</a>
+        <a class="btn" href="https://buy.stripe.com/6oU6oHfiA6RI3kB8I4cjS02">+ Boards on your screens – $400</a>
+        <a class="btn" href="https://buy.stripe.com/aFa6oH5I0dg65sJ2jGcjS01">+ Our boards – $750</a>
+      </div>
+      <p style="margin:12px 0 0"><a href="index.html#pricing">Compare packages</a> · Questions: <a href="mailto:mulliganoutfittersco@gmail.com">mulliganoutfittersco@gmail.com</a></p>
+    </div>
+    <div class="card links">
+      <a href="free.html"><b>Just a casual round with buddies?</b> Start a free one — up to 4 teams, one day</a>
     </div>
   </div>
 
@@ -60,7 +65,7 @@
         </div>
       </div>
     </div>
-    <div class="card links noprint">
+    <div class="card links noprint" id="boardsCard">
       <h2>Boards and TVs</h2>
       <p style="color:var(--muted);margin-top:0">Open a hole's board on any TV, tablet or Pi with internet. Press F11 for full screen.</p>
       <div id="boards" class="holes"></div>
@@ -76,22 +81,14 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211357"></script>
-<script src="brand.js?v=202612211357"></script>
-<script src="common.js?v=202612211357"></script>
+<script src="config.js?v=202612211401"></script>
+<script src="brand.js?v=202612211401"></script>
+<script src="common.js?v=202612211401"></script>
 <script>
 const $ = id => document.getElementById(id);
 function openEvent() {
   const c = $('openCode').value.trim().toLowerCase();
   if (c) location.href = 'events.html?e=' + encodeURIComponent(c);
-}
-async function createEvent() {
-  const m = $('newMsg');
-  try {
-    const r = await rpc('create_event', { p_name: $('newName').value, p_pin: $('newPin').value });
-    sessionStorage.setItem('pin', $('newPin').value);
-    location.href = 'admin.html?e=' + r.slug;
-  } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
 }
 function switchEvent() { localStorage.removeItem('eventSlug'); location.href = 'events.html'; }
 
@@ -108,7 +105,8 @@ if (!EVENT) {
   } catch (e) { $('qr').textContent = 'QR code needs internet to load'; }
   $('boards').innerHTML = Array.from({ length: 18 }, (_, i) =>
     `<a class="hole-btn" style="margin:0" href="${eventLink('board.html?hole=' + (i + 1))}">${i + 1}<small>board</small></a>`).join('');
-  api.state().then(s => { $('evName').textContent = s.event.name; })
+  api.state().then(s => { $('evName').textContent = s.event.name;
+    if (s.event.plan !== 'pro') { $('boardsCard').style.display = 'none'; $('code').textContent += ' · Free round'; } })
     .catch(e => { $('evName').textContent = e.message; });
 }
 </script>
