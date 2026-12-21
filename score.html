@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Enter Scores</title>
-<link rel="stylesheet" href="style.css?v=202612211222">
+<link rel="stylesheet" href="style.css?v=202612211228">
 <style>
   .tabs { display: flex; gap: 6px; margin-top: 12px; }
   .tabs button { flex: 1; background: #0f1813; color: var(--text); border: 1px solid var(--line); font-size: 14px; padding: 10px 6px; }
@@ -40,6 +40,18 @@
     </div>
     <div class="namebar" id="relLine">Par</div>
     <div id="otherCard"></div>
+    <div id="mullBox" style="display:none;margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div><b>Mulligans</b><div class="namebar" id="mullLeft" style="text-align:left"></div></div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="ghost" style="width:44px;height:44px;padding:0;font-size:22px" onclick="useMull(-1)">−</button>
+          <div id="mullHere" style="font-size:22px;font-weight:800;min-width:24px;text-align:center">0</div>
+          <button class="ghost" style="width:44px;height:44px;padding:0;font-size:22px" onclick="useMull(1)">+</button>
+        </div>
+      </div>
+      <div class="msg" id="mullMsg"></div>
+    </div>
+    <div id="prizeNote" class="namebar" style="margin-top:8px;color:var(--gold)"></div>
     <div class="btns" style="justify-content:center;margin-top:14px">
       <button id="saveBtn" onclick="saveScore()" style="min-width:60%">Save & next hole</button>
     </div>
@@ -53,9 +65,9 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211222"></script>
-<script src="courses.js?v=202612211222"></script>
-<script src="common.js?v=202612211222"></script>
+<script src="config.js?v=202612211228"></script>
+<script src="courses.js?v=202612211228"></script>
+<script src="common.js?v=202612211228"></script>
 <script>
 let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
 let hole = null, strokes = 4, rnd = null;
@@ -125,6 +137,7 @@ function drawEntry() {
 }
 
 function drawGrid() {
+  drawMull();
   const t = target();
   if (!t) { $('cardGrid').style.display = 'none'; return; }
   $('cardGrid').style.display = '';
@@ -140,6 +153,28 @@ function drawGrid() {
   $('doneMsg').innerHTML = (entered === 18 ? '<b style="color:var(--green)">Card complete ✓</b> ' : '') +
     (dis.size ? `<span style="color:var(--red)">${dis.size === 1 ? "1 hole doesn't" : dis.size + " holes don't"} match (≠).</span> ` : '') +
     'Tap a hole to fix a score.';
+}
+
+function drawMull() {
+  const t = target(), m = S.event.mulligans || {};
+  $('mullBox').style.display = t && m.enabled && hole ? '' : 'none';
+  const p = hole && S.event.prizes[hole];
+  $('prizeNote').textContent = p ? `🏆 ${prizeName(p)}${p.prize ? ' – ' + p.prize : ''} on this hole${p.leader ? ` · leader: ${p.leader}${p.measure ? ' ' + p.measure : ''}` : ''}` : '';
+  if (!t || !m.enabled || !hole) return;
+  const here = ((t.mull.byHole || {})[curRound()] || {})[hole] || 0;
+  $('mullHere').textContent = here;
+  $('mullLeft').textContent = t.mull.bought ? `${t.mull.left} of ${t.mull.bought} left for ${t.name}` : `${t.name} hasn't bought any – $${m.price} each at the tent`;
+}
+async function useMull(d) {
+  const t = target(), msg = $('mullMsg');
+  const here = ((t.mull.byHole || {})[curRound()] || {})[hole] || 0;
+  const n = Math.max(0, here + d);
+  if (n === here) return;
+  msg.textContent = 'Saving…'; msg.className = 'msg';
+  try {
+    await rpc('post_mulligan', { p_slug: EVENT, p_team: t.id, p_by: myId, p_hole: hole, p_used: n, p_code: $('code').value, p_round: curRound() });
+    S = await api.state(); msg.textContent = n > here ? 'Mulligan used ✓' : 'Mulligan taken back ✓'; msg.className = 'msg ok'; drawMull();
+  } catch (e) { msg.textContent = e instanceof NetworkError ? 'No signal – try again in a minute' : e.message; msg.className = 'msg err'; }
 }
 
 async function saveScore() {

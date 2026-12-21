@@ -92,14 +92,17 @@ function officialOf(e, mode) {
   if (mode === 'marker') return e.marker;
   return e.marker || e.self;
 }
-function compute(ev, teams, entries, feed) {
+function compute(ev, teams, entries, feed, mulls = []) {
   const mode = ev.score_mode, pars = ev.pars;
   const rounds = ev.rounds || 1, cur = ev.current_round || 1;
   const event = {
     name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
     skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
     rounds, currentRound: cur,
+    mulligans: ev.mulligans || { enabled: false }, prizes: ev.prizes || {},
   };
+  const usedBy = {};
+  for (const m of mulls) (((usedBy[m.team_id] ||= {})[m.round] ||= {})[m.hole] = m.used);
   // byTeam[team][round][hole][role], plus anything still waiting on this phone
   const byTeam = {};
   const slot = (t, r, h) => (((byTeam[t] ||= {})[r] ||= {})[h] ||= {});
@@ -142,6 +145,8 @@ function compute(ev, teams, entries, feed) {
       entries: entriesByRound[cur] || {}, entriesByRound, disputes, pending, disputesAll, rounds: perRound,
       // "thru" and "holes" describe today's round; strokes and to-par are the running total
       thru: now.thru, holes: now.holes, today: now.toPar, totalHoles,
+      mull: (() => { const by = usedBy[t.id] || {}; const used = Object.values(by).reduce((a, r) => a + Object.values(r).reduce((x, y) => x + y, 0), 0);
+        return { bought: t.mulligans_bought || 0, used, left: Math.max(0, (t.mulligans_bought || 0) - used), byHole: by }; })(),
       strokes: perRound.reduce((a, x) => a + x.strokes, 0), toPar: perRound.reduce((a, x) => a + x.toPar, 0),
     };
   });
@@ -179,14 +184,15 @@ const api = {
     const evs = await rest('events?slug=eq.' + encodeURIComponent(EVENT) + '&select=*');
     if (!evs.length) throw new Error('Event not found – check the event code');
     const ev = evs[0]; EVENT_ID = ev.id;
-    const [teams, entries, feed] = await Promise.all([
+    const [teams, entries, feed, mulls] = await Promise.all([
       rest('teams?event_id=eq.' + ev.id + '&select=*'),
       rest('entries?event_id=eq.' + ev.id + '&select=team_id,round,hole,role,strokes'),
       rest('feed?event_id=eq.' + ev.id + '&select=t,text,kind&order=id.desc&limit=15'),
+      rest('mulligan_uses?event_id=eq.' + ev.id + '&select=team_id,round,hole,used').catch(() => []),
     ]);
-    const s = compute(ev, teams, entries, feed);
+    const s = compute(ev, teams, entries, feed, mulls);
     s.event.course = typeof courseInfo === 'function' ? await courseInfo(ev.course) : null;
-    s.version = hashOf(JSON.stringify([ev, teams, entries, feed, queue()]));
+    s.version = hashOf(JSON.stringify([ev, teams, entries, feed, mulls, queue()]));
     return s;
   },
 
@@ -255,6 +261,7 @@ function poll(onState, ms = 2000, onError) {
       sb.channel('ev-' + EVENT_ID)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'entries', filter: f }, soon)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'feed', filter: f }, soon)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mulligan_uses', filter: f }, soon)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'teams', filter: f }, soon)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: 'id=eq.' + EVENT_ID }, soon)
         .subscribe();
@@ -294,3 +301,7 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function qs(name, fallback) { const v = new URLSearchParams(location.search).get(name); return v === null ? fallback : v; }
+
+// ---------- hole prizes ----------
+const PRIZE_TYPES = { ctp: 'Closest to the pin', ld: 'Longest drive', hio: 'Hole in one', putt: 'Longest putt', custom: 'Hole prize' };
+function prizeName(p) { return p.type === 'custom' ? (p.label || 'Hole prize') : PRIZE_TYPES[p.type] || 'Hole prize'; }

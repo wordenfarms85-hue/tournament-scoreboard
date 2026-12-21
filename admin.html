@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612211222">
+<link rel="stylesheet" href="style.css?v=202612211228">
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="index.html">Home</a></header>
@@ -47,6 +47,31 @@
       <p style="color:var(--muted);font-size:13px">Phones and boards follow the current round. Start the next round on the morning of each new day.
         Teams can still fix earlier rounds from their phone.</p>
       <div class="btns"><button id="nextRoundBtn" onclick="if(confirm('Start the next round? Phones and boards switch to it.')) act('nextround')">Start next round</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Mulligans</h2>
+      <div class="row">
+        <label><input type="checkbox" id="mOn">Sell mulligans at this event</label>
+        <div><label>Price each ($)</label><input id="mPrice" type="number" min="0"></div>
+        <div><label>Max per team (0 = no limit)</label><input id="mMax" type="number" min="0" max="50"></div>
+      </div>
+      <div class="btns" style="margin-top:8px"><button class="ghost" onclick="saveMullSettings()">Save mulligan settings</button></div>
+      <p style="color:var(--muted);font-size:13px">Collect the money however you like, then record each team's purchase here. Teams log mulligans on their phone when they use one.</p>
+      <table><thead><tr><th>Team</th><th style="text-align:center">Bought</th><th style="text-align:center">Used</th><th style="text-align:center">Left</th></tr></thead>
+        <tbody id="mullRows"></tbody></table>
+      <div id="mullTotal" style="margin-top:8px;font-weight:700"></div>
+      <div class="msg" id="mullMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Hole prizes</h2>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">Shows on that hole's board, on phones at that hole, and on the leaderboard.</p>
+      <div id="prizeRows"></div>
+      <div class="btns" style="margin-top:8px"><button class="ghost" onclick="savePrizes()">Save hole prizes</button></div>
+      <h2 style="margin-top:16px">Prize leaders</h2>
+      <div id="leaderRows" style="color:var(--muted)">Set up a prize above first.</div>
+      <div class="msg" id="prizeMsg"></div>
     </div>
 
     <div class="card" id="disputeCard">
@@ -114,9 +139,9 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211222"></script>
-<script src="courses.js?v=202612211222"></script>
-<script src="common.js?v=202612211222"></script>
+<script src="config.js?v=202612211228"></script>
+<script src="courses.js?v=202612211228"></script>
+<script src="common.js?v=202612211228"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -127,7 +152,7 @@ async function signIn() {
     const r = await api.post('/api/admin/check', { pin: PIN });
     sessionStorage.setItem('pin', PIN);
     $('login').style.display = 'none'; $('panel').style.display = '';
-    fill(r.state); refreshDisputes();
+    fill(r.state); refreshDisputes(); refreshExtras(true);
   } catch (e) { $('loginMsg').textContent = e.message; $('loginMsg').className = 'msg err'; }
 }
 
@@ -135,6 +160,19 @@ async function act(action, extra) {
   const m = $('quickMsg');
   try {
     const r = await api.post('/api/admin/' + action, { pin: PIN, ...(extra || {}) });
+    if (action === 'clearscores') await extras('mulligan_clear', {});
+    if (action === 'reset') { await extras('mulligan_clear', { sales: true }); await extras('prizes', { prizes: {} }); await extras('mulligan_settings', { enabled: false, price: 10, maxPerTeam: 4 }); }
+    if (action === 'demo') {
+      await extras('mulligan_settings', { enabled: true, price: 10, maxPerTeam: 4 });
+      const st = await api.state();
+      for (const [i, t] of st.leaderboard.entries()) await extras('mulligan_sold', { teamId: t.id, bought: [4, 2, 3, 0, 4, 1, 2, 4, 3, 2][i % 10] });
+      await extras('prizes', { prizes: {
+        3: { type: 'ctp', prize: '$100', sponsor: 'Big Sky Tire', leader: 'Cody (Burlington Ag)', measure: `6' 2"` },
+        6: { type: 'ld', prize: 'Driver from Mulligan Outfitters', sponsor: 'Mulligan Outfitters', leader: 'Wade (Stratton Equity)', measure: '291 yds' },
+        8: { type: 'hio', prize: 'New truck from Burlington Motors', sponsor: 'Burlington Motors' },
+        13: { type: 'ctp', prize: '$100', sponsor: 'Main Street Diner' } } });
+    }
+    refreshExtras(true);
     m.textContent = 'Done ✓'; m.className = 'msg ok'; fill(r.state);
   } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
 }
@@ -234,6 +272,69 @@ async function saveAll() {
   } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
 }
 
+async function extras(action, args) {
+  return rpc('admin_extras', { p_slug: EVENT, p_pin: PIN, p_action: action, p_args: args || {} });
+}
+let XS = null;
+async function refreshExtras(force) {
+  try { XS = await api.state(); } catch (e) { return; }
+  const m = XS.event.mulligans || {};
+  if (force || !$('mPrice').dataset.set) {
+    $('mOn').checked = !!m.enabled; $('mPrice').value = m.price ?? 10; $('mMax').value = m.maxPerTeam ?? 4; $('mPrice').dataset.set = 1;
+  }
+  const rows = XS.leaderboard.slice().sort((a, b) => a.name.localeCompare(b.name));
+  $('mullRows').innerHTML = rows.map(r => `<tr><td>${esc(r.name)}</td>
+    <td style="text-align:center;white-space:nowrap"><button class="ghost" style="padding:4px 10px" onclick="sold('${r.id}',${r.mull.bought - 1})">−</button>
+      <b style="display:inline-block;min-width:26px">${r.mull.bought}</b>
+      <button class="ghost" style="padding:4px 10px" onclick="sold('${r.id}',${r.mull.bought + 1})">+</button></td>
+    <td style="text-align:center">${r.mull.used}</td><td style="text-align:center">${r.mull.left}</td></tr>`).join('') || '<tr><td colspan="4">No teams yet.</td></tr>';
+  const n = rows.reduce((a, r) => a + r.mull.bought, 0), u = rows.reduce((a, r) => a + r.mull.used, 0);
+  $('mullTotal').textContent = `${n} sold · ${u} used · $${(n * (+m.price || 0)).toLocaleString()} raised`;
+  if (force || !$('prizeRows').dataset.set) { drawPrizeRows(XS.event.prizes || {}); $('prizeRows').dataset.set = 1; }
+  drawLeaders(XS.event.prizes || {});
+}
+function drawPrizeRows(pz) {
+  const opt = (v, cur) => Object.entries({ '': '— none —', ...PRIZE_TYPES }).map(([k, l]) => `<option value="${k}" ${k === (cur || '') ? 'selected' : ''}>${l}</option>`).join('');
+  $('prizeRows').innerHTML = `<div style="display:grid;grid-template-columns:34px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:4px;font-size:11px;color:var(--muted)">
+    <span>#</span><span>Prize</span><span>Custom name</span><span>Award</span><span>Sponsor</span></div>` +
+    Array.from({ length: 18 }, (_, i) => { const h = i + 1, p = pz[h] || {};
+      return `<div style="display:grid;grid-template-columns:34px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:4px;margin-top:4px;align-items:center">
+        <b>${h}</b><select data-pz="${h}" data-k="type" style="padding:6px;font-size:13px">${opt(h, p.type)}</select>
+        <input data-pz="${h}" data-k="label" value="${esc(p.label || '')}" placeholder="custom" style="padding:6px;font-size:13px">
+        <input data-pz="${h}" data-k="prize" value="${esc(p.prize || '')}" placeholder="$100" style="padding:6px;font-size:13px">
+        <input data-pz="${h}" data-k="sponsor" value="${esc(p.sponsor || '')}" placeholder="sponsor" style="padding:6px;font-size:13px"></div>`; }).join('');
+}
+function drawLeaders(pz) {
+  const hs = Object.keys(pz).sort((a, b) => a - b);
+  $('leaderRows').innerHTML = hs.length ? hs.map(h => { const p = pz[h];
+    return `<div class="row" style="margin-top:6px;align-items:end">
+      <div><label>#${h} ${esc(prizeName(p))}</label><input id="ldr-${h}" value="${esc(p.leader || '')}" placeholder="Name"></div>
+      <div><label>${p.type === 'ld' ? 'Distance' : p.type === 'hio' ? 'Note' : 'Distance from pin'}</label><input id="msr-${h}" value="${esc(p.measure || '')}" placeholder="${p.type === 'ld' ? '285 yds' : "4' 3&quot;"}"></div>
+      <button class="ghost" style="max-width:120px" onclick="setLeader('${h}')">Update</button></div>`; }).join('') : 'Set up a prize above first.';
+}
+async function saveMullSettings() {
+  try { await extras('mulligan_settings', { enabled: $('mOn').checked, price: $('mPrice').value, maxPerTeam: $('mMax').value });
+    $('mullMsg').textContent = 'Saved ✓'; $('mullMsg').className = 'msg ok'; refreshExtras(true); }
+  catch (e) { $('mullMsg').textContent = e.message; $('mullMsg').className = 'msg err'; }
+}
+async function sold(teamId, n) {
+  if (n < 0) return;
+  try { await extras('mulligan_sold', { teamId, bought: n }); $('mullMsg').textContent = ''; refreshExtras(); }
+  catch (e) { $('mullMsg').textContent = e.message; $('mullMsg').className = 'msg err'; }
+}
+async function savePrizes() {
+  const pz = {};
+  document.querySelectorAll('[data-pz]').forEach(i => { (pz[i.dataset.pz] ||= {})[i.dataset.k] = i.value; });
+  for (const [h, p] of Object.entries(pz)) { const old = (XS && XS.event.prizes[h]) || {}; p.leader = old.leader || ''; p.measure = old.measure || ''; }
+  try { await extras('prizes', { prizes: pz }); $('prizeMsg').textContent = 'Hole prizes saved ✓'; $('prizeMsg').className = 'msg ok'; refreshExtras(true); }
+  catch (e) { $('prizeMsg').textContent = e.message; $('prizeMsg').className = 'msg err'; }
+}
+async function setLeader(h) {
+  try { await extras('prize_leader', { hole: h, leader: $('ldr-' + h).value, measure: $('msr-' + h).value });
+    $('prizeMsg').textContent = `Hole ${h} leader updated ✓ – the board shows it now`; $('prizeMsg').className = 'msg ok'; refreshExtras(); }
+  catch (e) { $('prizeMsg').textContent = e.message; $('prizeMsg').className = 'msg err'; }
+}
+
 async function autoPair() {
   if (!confirm('Save the event and auto-pair scorers?')) return;
   await saveAll();
@@ -266,7 +367,7 @@ async function refreshDisputes() {
     $('disputeCard').style.borderColor = items.length ? '#6b2626' : '';
   } catch (e) {}
 }
-setInterval(() => { if ($('panel').style.display !== 'none') refreshDisputes(); }, 4000);
+setInterval(() => { if ($('panel').style.display !== 'none') { refreshDisputes(); refreshExtras(); } }, 6000);
 
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 if (PIN) signIn();

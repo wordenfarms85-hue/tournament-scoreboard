@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leaderboard</title>
-<link rel="stylesheet" href="style.css?v=202612211222">
+<link rel="stylesheet" href="style.css?v=202612211228">
 <style>
   .lbfull td, .lbfull th { font-size: 15px; }
   .lbfull td.p { font-weight: 800; font-size: 18px; }
@@ -27,12 +27,13 @@
     <tbody id="rows"></tbody></table>
     <div class="msg" style="color:var(--muted)">Tap a team to see today's scorecard.</div>
   </div>
+  <div class="card" id="prizeCard" style="display:none"><h2>Hole prizes</h2><div id="prizes"></div></div>
   <div class="card"><h2 id="skinsTitle">Skins</h2><div id="skins"></div></div>
   <div class="card"><h2>Live feed</h2><div id="feed"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211222"></script>
-<script src="common.js?v=202612211222"></script>
+<script src="config.js?v=202612211228"></script>
+<script src="common.js?v=202612211228"></script>
 <script>
 let S, open = new Set();
 const fsel = document.getElementById('flight');
@@ -60,6 +61,11 @@ function render() {
       <td style="text-align:right">${r.strokes || '–'}</td>
     </tr>`).join('') || '<tr><td colspan="8">No teams yet.</td></tr>';
   document.getElementById('skinsTitle').textContent = S.event.rounds > 1 ? `Round ${S.event.currentRound} skins` : 'Skins';
+  const pz = Object.entries(S.event.prizes || {}).sort((a, b) => a[0] - b[0]);
+  document.getElementById('prizeCard').style.display = pz.length ? '' : 'none';
+  document.getElementById('prizes').innerHTML = pz.map(([h, p]) => `<div style="padding:6px 0;border-bottom:1px solid var(--line)">
+    <b>#${h} ${esc(prizeName(p))}</b>${p.prize ? ' – ' + esc(p.prize) : ''}${p.sponsor ? ` <small style="color:var(--muted)">(${esc(p.sponsor)})</small>` : ''}
+    <div style="color:var(--gold)">${p.leader ? 'Leader: ' + esc(p.leader) + (p.measure ? ' · ' + esc(p.measure) : '') : '<span style="color:var(--muted)">No leader yet</span>'}</div></div>`).join('');
   const won = S.skins.filter(x => x.status === 'won');
   document.getElementById('skins').innerHTML = !S.event.skins ? 'Skins are off for this event.' :
     won.length ? won.map(x => `Hole ${x.hole}: <b>${esc(x.team)}</b> (${x.score})${x.skins > 1 ? ' · ' + x.skins + ' skins' : ''}${x.value ? ' · $' + x.value : ''}`).join('<br>')

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hole Board</title>
-<link rel="stylesheet" href="style.css?v=202612211222">
+<link rel="stylesheet" href="style.css?v=202612211228">
 <style>
   /* Sunlight mode: black on white, heavier type, for tablets outdoors */
   body.board.sun { background: #fff; color: #000; }
@@ -23,6 +23,15 @@
   .pickhole .g { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.4vh; width: min(900px, 94vw); }
   .pickhole button { font-size: 4vh; padding: 2vh 0; }
   .pickhole label { color: var(--muted); font-size: 2.4vh; display: flex; align-items: center; gap: 1vw; }
+  .bd-prize { background: var(--gold); color: #1c1600; font-weight: 800; font-size: 3vh; padding: 1vh 2vw;
+    display: flex; gap: 2vw; flex-wrap: wrap; align-items: center; }
+  .bd-prize b { font-weight: 900; text-transform: uppercase; letter-spacing: .04em; }
+  .bd-prize .ld { margin-left: auto; background: #1c1600; color: var(--gold); padding: .3vh 1vw; border-radius: .8vh; }
+  .prize-full { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; background: var(--gold); color: #1c1600; padding: 4vh; }
+  .prize-full .t { font-size: 4vh; font-weight: 900; letter-spacing: .15em; text-transform: uppercase; }
+  .prize-full .p { font-size: 11vh; font-weight: 900; line-height: 1.05; margin: 2vh 0; }
+  .prize-full .s { font-size: 3.6vh; } .prize-full .l { font-size: 4.4vh; font-weight: 800; margin-top: 2vh; }
   .tip { position: fixed; right: 1vw; top: 18vh; background: rgba(0,0,0,.7); color: #fff; padding: .8vh 1.2vw;
     border-radius: 1vh; font-size: 1.8vh; z-index: 40; }
 </style>
@@ -33,14 +42,15 @@
     <div class="bd-info"><div class="ev" id="evName">Loading…</div><div class="sub" id="evSub"></div></div>
     <div class="bd-par"><div class="l">PAR</div><div class="n" id="parNum">4</div><div class="l" id="ydsNum" style="margin-top:.6vh"></div></div>
   </div>
+  <div class="bd-prize" id="prizeBar" style="display:none"></div>
   <div class="bd-main" id="main"></div>
   <div class="bd-ticker"><div class="lbl">LIVE</div><div class="track" id="ticker"></div></div>
   <div class="bd-spons" id="spons"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211222"></script>
-<script src="courses.js?v=202612211222"></script>
-<script src="common.js?v=202612211222"></script>
+<script src="config.js?v=202612211228"></script>
+<script src="courses.js?v=202612211228"></script>
+<script src="common.js?v=202612211228"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
@@ -125,6 +135,7 @@ function buildScreens(s) {
       out.push({ type: 'lb', title: 'Leaderboard', rows: lb.slice(i, i + ROWS), page: i / ROWS });
   }
   if (s.event.skins && started.length) out.push({ type: 'skins' });
+  for (const h of holeList()) if (s.event.prizes[h]) out.push({ type: 'prize', hole: h });
   const seen = new Set();
   for (const h of holeList()) {
     const sp = sponsorFor(s, h);
@@ -159,6 +170,13 @@ function renderSkins() {
     </div>`).join('')}</div>`;
 }
 
+function renderPrize(sc) {
+  const p = S.event.prizes[sc.hole];
+  return `<div class="prize-full"><div class="t">Hole ${sc.hole} · ${esc(prizeName(p))}</div>
+    <div class="p">${esc(p.prize || prizeName(p))}</div>
+    ${p.sponsor ? `<div class="s">Sponsored by ${esc(p.sponsor)}</div>` : ''}
+    <div class="l">${p.leader ? `Current leader: ${esc(p.leader)}${p.measure ? ' · ' + esc(p.measure) : ''}` : p.type === 'hio' ? 'Make an ace to win!' : 'No leader yet'}</div></div>`;
+}
 function renderSponsor(sc) {
   const h = (sc && sc.hole) || HOLE, sp = sponsorFor(S, h);
   return `<div class="sponsor-full" style="background:${esc(sp.color || '#2e7d32')}">
@@ -177,7 +195,7 @@ function show() {
   const sc = screens[idx];
   const main = document.getElementById('main');
   let html = '<div class="empty">Waiting for teams…</div>';
-  if (sc) html = sc.type === 'lb' ? renderLB(sc) : sc.type === 'skins' ? renderSkins() : renderSponsor(sc);
+  if (sc) html = sc.type === 'lb' ? renderLB(sc) : sc.type === 'skins' ? renderSkins() : sc.type === 'prize' ? renderPrize(sc) : renderSponsor(sc);
   main.innerHTML = `<div class="fade">${html}</div>`;
   if (sc && sc.type === 'sponsor') main.firstChild.classList.remove('fade');
 }
@@ -198,6 +216,12 @@ function renderStatic(s) {
   const ys = hs.map(h => yds(s.event.course, h)).filter(Boolean);
   document.getElementById('ydsNum').textContent = ys.length ? (new Set(ys).size === 1 ? ys[0] : ys.join(' / ')) + ' YDS' : '';
   document.title = 'Hole ' + hs.join(' & ') + ' board';
+  const pz = hs.filter(h => s.event.prizes[h]);
+  const pb = document.getElementById('prizeBar');
+  pb.style.display = pz.length ? '' : 'none';
+  pb.innerHTML = pz.map(h => { const p = s.event.prizes[h];
+    return `<span>${hs.length > 1 ? '#' + h + ' ' : ''}<b>${esc(prizeName(p))}</b>${p.prize ? ' · ' + esc(p.prize) : ''}${p.sponsor ? ' · ' + esc(p.sponsor) : ''}</span>
+      ${p.leader ? `<span class="ld">Leader: ${esc(p.leader)}${p.measure ? ' ' + esc(p.measure) : ''}</span>` : ''}`; }).join('');
   document.getElementById('evName').textContent = s.event.name;
   const started = s.leaderboard.filter(r => r.thru > 0).length;
   document.getElementById('evSub').textContent = (s.event.rounds > 1 ? `Round ${s.event.currentRound} of ${s.event.rounds} · ` : '') +
