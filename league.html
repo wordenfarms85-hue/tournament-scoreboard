@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weekly League</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .tabs button { flex: none; background: #0f1813; color: var(--text); border: 1px solid var(--line); padding: 8px 12px; font-size: 14px; }
+  .tabs button.on { background: var(--green); color: #062b14; border-color: var(--green); }
+  .tabs button.fin::after { content: ' ✓'; opacity: .7; }
+  .mu { border: 1px solid var(--line); border-radius: 12px; margin: 10px 0; overflow: hidden; }
+  .mu-head { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 10px; align-items: center; padding: 12px; background: #0f1813; }
+  .mu-head .t { font-weight: 800; font-size: 16px; } .mu-head .t.r { text-align: right; }
+  .mu-head .sc { font-size: 26px; font-weight: 900; text-align: center; white-space: nowrap; }
+  .mu-head .win { color: var(--gold); }
+  .mu table td { font-size: 13px; padding: 7px 8px; }
+  .mu td.tier { color: var(--muted); font-weight: 800; width: 26px; text-align: center; }
+  .mu td.pt { font-weight: 800; text-align: center; width: 44px; }
+  .mu td.pt.w { color: var(--gold); }
+  .mu .nm small { color: var(--muted); display: block; font-size: 11px; }
+  .mu td.r { text-align: right; }
+  .sub { color: var(--blue); }
+  .status { font-size: 12px; color: var(--muted); padding: 6px 12px 10px; }
+  .num { text-align: right; } th.num { text-align: right; }
+  .live { color: var(--green); font-size: 12px; font-weight: 700; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="offline-banner">Can't reach the league right now – retrying…</div>
+<header class="top"><h1 id="lgName">Weekly League</h1><span id="lgCode" style="color:var(--muted);font-size:13px"></span></header>
+<div class="wrap">
+
+  <div id="pick" style="display:none">
+    <div class="card">
+      <h2>Open a league</h2>
+      <label>League code</label><input id="openCode" placeholder="e.g. lnemclz" autocapitalize="none">
+      <div class="btns" style="margin-top:10px"><button onclick="openLeague()">Open</button></div>
+    </div>
+    <div class="card">
+      <h2>Start a new league</h2>
+      <label>League name</label><input id="newName" placeholder="Thursday Night Men's League">
+      <label>Admin PIN (6+ digits recommended)</label><input id="newPin" inputmode="numeric">
+      <div class="btns" style="margin-top:10px"><button onclick="createLeague()">Create league</button></div>
+      <div class="msg" id="newMsg"></div>
+    </div>
+    <div class="card links"><a href="index.html"><b>Tournament scoring</b> — for one-day scrambles instead</a></div>
+  </div>
+
+  <div id="main" style="display:none">
+    <div class="btns">
+      <a class="btn" href="league-score.html">Enter scores</a>
+      <a class="btn ghost" href="league-admin.html">Admin</a>
+    </div>
+
+    <div class="card">
+      <h2 id="weekTitle">This week</h2>
+      <div class="tabs" id="weekTabs"></div>
+      <div id="weekInfo" class="status" style="padding:8px 0 0"></div>
+      <div id="matchups"></div>
+      <div id="skins"></div>
+    </div>
+
+    <div class="card">
+      <h2>Standings</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>#</th><th>Team</th><th class="num">Points</th><th class="num">W-L-T</th><th class="num">This week</th></tr></thead>
+        <tbody id="standings"></tbody></table></div>
+      <div class="status" id="fmtLine" style="padding:8px 0 0"></div>
+    </div>
+
+    <div class="card">
+      <h2>Players &amp; handicaps</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Tier</th><th>Player</th><th>Team</th><th class="num">Hcp</th><th class="num">Rounds</th><th class="num">Avg</th><th class="num">Pts</th></tr></thead>
+        <tbody id="players"></tbody></table></div>
+      <div class="status" id="hcpLine" style="padding:8px 0 0"></div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="league.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let M = null, weekId = null;
+
+  window.openLeague = () => { const c = $('openCode').value.trim().toLowerCase(); if (c) location.href = 'league.html?l=' + encodeURIComponent(c); };
+  window.createLeague = async () => {
+    try {
+      const r = await rpc('create_league', { p_name: $('newName').value, p_pin: $('newPin').value });
+      sessionStorage.setItem('leaguePin', $('newPin').value);
+      location.href = 'league-admin.html?l=' + r.slug;
+    } catch (e) { $('newMsg').textContent = e.message; $('newMsg').className = 'msg err'; }
+  };
+  window.pickWeek = id => { weekId = id; drawWeek(); };
+
+  function sideCell(s, align) {
+    if (!s) return `<td class="nm ${align}">—</td>`;
+    const extra = M.S.format === 'match' && s.matchStrokes ? ` · gets ${s.matchStrokes}` : '';
+    const score = s.played ? (s.done ? `${s.gross}` : `${s.gross} thru ${s.played}`) : 'not started';
+    const stab = M.S.format === 'stableford' && s.played ? ` · ${s.stab} pts` : '';
+    return `<td class="nm ${align}"><span class="${s.isSub ? 'sub' : ''}">${esc(s.name)}</span>
+      <small>${s.isSub ? 'sub for ' + esc(s.regular) + ' · ' : ''}hcp ${fmtHcp(s.hcp)}${extra} · ${score}${stab}${s.note ? ' · ' + s.note : ''}</small></td>`;
+  }
+
+  function drawWeek() {
+    const w = M.weekById[weekId] || M.current;
+    if (!w) { $('matchups').innerHTML = '<div class="status">No schedule yet – build one in Admin.</div>'; return; }
+    weekId = w.id;
+    $('weekTabs').innerHTML = M.weeks.map(x =>
+      `<button class="${x.id === w.id ? 'on' : ''} ${x.status === 'final' ? 'fin' : ''}" onclick="pickWeek('${x.id}')">Wk ${x.num}</button>`).join('');
+    $('weekTitle').textContent = w.status === 'final' ? `Week ${w.num} results` : (w === M.current ? 'This week' : `Week ${w.num}`);
+    $('weekInfo').innerHTML = `${fmtDate(w.play_date)} · ${w.nine === 'front' ? 'Front' : 'Back'} nine (par ${w.par}) · ` +
+      (w.status === 'final' ? 'Final' : '<span class="live">● Live</span>');
+    $('matchups').innerHTML = w.matchups.map(mu => {
+      if (!mu.t2) return `<div class="mu"><div class="mu-head"><div class="t">${esc(mu.t1.name)}</div><div class="sc">BYE</div><div></div></div></div>`;
+      const w1 = mu.done && mu.p1 > mu.p2, w2 = mu.done && mu.p2 > mu.p1;
+      return `<div class="mu">
+        <div class="mu-head"><div class="t ${w1 ? 'win' : ''}">${esc(mu.t1.name)}</div>
+          <div class="sc">${fmtPts(mu.p1)} – ${fmtPts(mu.p2)}</div><div class="t r ${w2 ? 'win' : ''}">${esc(mu.t2.name)}</div></div>
+        <table>${mu.rows.map(r => `<tr>${sideCell(r.a, '')}<td class="pt ${r.a && r.b && r.a.pts > r.b.pts ? 'w' : ''}">${r.a ? fmtPts(r.a.pts) : ''}</td>
+          <td class="tier">${r.tier}</td>
+          <td class="pt ${r.a && r.b && r.b.pts > r.a.pts ? 'w' : ''}">${r.b ? fmtPts(r.b.pts) : ''}</td>${sideCell(r.b, 'r')}</tr>`).join('')}</table>
+        <div class="status">${mu.bonus ? `Team ${M.S.format === 'stableford' ? 'Stableford' : 'net'} total ${mu.bonus.t1} – ${mu.bonus.t2}: ` +
+          (mu.bonus.winner ? `${esc((mu.bonus.winner === 1 ? mu.t1 : mu.t2).name)} +${fmtPts(M.S.points.team)}` : `split ${fmtPts(M.S.points.team / 2)} each`)
+          : mu.started ? `Team bonus (${fmtPts(M.S.points.team)} pts) is awarded once all 8 players finish` : 'Not started'}</div>
+      </div>`;
+    }).join('') || '<div class="status">No matchups this week.</div>';
+    $('skins').innerHTML = w.skins ? `<h2 style="margin-top:14px">Net skins</h2><div style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px">` +
+      w.skins.map(s => `<div class="hole-btn ${s.status === 'won' ? 'done' : ''}" style="padding:6px 0;font-size:12px">#${s.hole}
+        <small>${s.status === 'won' ? esc(s.name.split(' ')[0]) : s.status === 'tied' ? 'tie' : '–'}</small></div>`).join('') + '</div>' : '';
+  }
+
+  function draw() {
+    $('lgName').textContent = M.league.name;
+    $('lgCode').textContent = 'League code: ' + M.league.slug;
+    document.title = M.league.name;
+    drawWeek();
+    $('standings').innerHTML = M.standings.map((t, i) => `<tr><td>${i + 1}</td><td><b>${esc(t.name)}</b></td>
+      <td class="num"><b>${fmtPts(t.pts)}</b></td><td class="num">${t.wins}-${t.losses}-${t.ties}</td>
+      <td class="num">${t.live ? '<span class="live">+' + fmtPts(t.live) + '</span>' : '–'}</td></tr>`).join('');
+    const P = M.S.points;
+    $('fmtLine').textContent = `${FORMAT_NAMES[M.S.format]}: ` + (M.S.format === 'match'
+      ? `${fmtPts(P.hole)} per hole won, ${fmtPts(P.overall)} for lower match total, ${fmtPts(P.team)} team bonus for lower team net.`
+      : M.S.format === 'stroke' ? `${fmtPts(P.win)} for a win (${fmtPts(P.tie)} tie) in each tier, ${fmtPts(P.team)} team bonus for lower team net.`
+      : `each player's net Stableford points count, ${fmtPts(P.team)} team bonus for the higher team total.`) + ' Standings count finished weeks.';
+    $('players').innerHTML = M.players.map(p => `<tr><td><b>${p.tier}</b></td><td>${esc(p.name)}</td><td>${esc(p.team)}</td>
+      <td class="num"><b>${fmtHcp(p.hcp)}</b>${p.override ? '*' : ''}</td><td class="num">${p.rounds}</td>
+      <td class="num">${p.avg ? p.avg.toFixed(1) : '–'}</td><td class="num">${fmtPts(p.pts)}</td></tr>`).join('');
+    const h = M.S.hcp;
+    $('hcpLine').textContent = `Handicaps use the starting number until a player has ${h.minRounds} rounds, then ${h.pct}% of the average ` +
+      `of their last ${h.rounds} nine-hole scores over par (max ${h.max}). Updated when a week is closed. * set by the admin.`;
+  }
+
+  if (!LEAGUE || new URLSearchParams(location.search).get('pick')) {
+    if (new URLSearchParams(location.search).get('pick')) localStorage.removeItem('leagueSlug');
+    $('pick').style.display = '';
+  } else {
+    $('main').style.display = '';
+    watchLeague(m => { M = m; draw(); });
+  }
+}
+</script>
+</body>
+</html>

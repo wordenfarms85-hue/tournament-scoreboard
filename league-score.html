@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>League Scores</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .seg { display: flex; gap: 6px; margin-top: 8px; }
+  .seg button { flex: 1; background: #0f1813; color: var(--text); border: 1px solid var(--line); font-size: 14px; padding: 9px 4px; }
+  .seg button.on { background: var(--green); color: #062b14; border-color: var(--green); }
+  .prow { display: grid; grid-template-columns: minmax(0,1fr) 48px 52px 48px; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .prow .n { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .n small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .prow button { height: 48px; font-size: 24px; padding: 0; border-radius: 12px; }
+  .prow .v { text-align: center; font-size: 28px; font-weight: 800; }
+  .prow .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-left: 4px; vertical-align: middle; }
+  .holebar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .holebar h2 { margin: 0; color: var(--text); font-size: 20px; text-transform: none; letter-spacing: 0; }
+  .card-tbl td, .card-tbl th { padding: 5px 3px; font-size: 12px; text-align: center; }
+  .card-tbl td:first-child, .card-tbl th:first-child { text-align: left; }
+  .card-tbl td.cur { outline: 2px solid var(--green); }
+  .card-tbl td.h { cursor: pointer; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="offline-banner">No signal right now. Keep entering scores – they'll send when signal comes back.</div>
+<header class="top"><h1 id="lgName">League Scores</h1><a href="league.html">Standings</a></header>
+<div class="wrap">
+  <div class="card" id="codeCard" style="display:none">
+    <h2>League scoring code</h2>
+    <p style="color:var(--muted);margin-top:0">Ask your league admin for the 4-digit code. You only enter it once on this phone.</p>
+    <input id="code" inputmode="numeric" placeholder="Code">
+    <div class="btns" style="margin-top:10px"><button onclick="saveCode()">Continue</button></div>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="card">
+      <div class="row">
+        <div><label>Week</label><select id="week"></select></div>
+        <div><label>Your match</label><select id="match"></select></div>
+      </div>
+      <label>Players in your group</label>
+      <div class="seg" id="group"></div>
+      <div class="msg" id="weekMsg"></div>
+    </div>
+
+    <div class="card" id="entry">
+      <div class="holebar">
+        <button class="ghost" onclick="moveHole(-1)" style="padding:8px 14px">◀</button>
+        <h2 id="holeTitle">Hole 1</h2>
+        <button class="ghost" onclick="moveHole(1)" style="padding:8px 14px">▶</button>
+      </div>
+      <div id="rows"></div>
+      <div class="btns" style="justify-content:center;margin-top:14px">
+        <button id="saveBtn" onclick="saveHole()" style="min-width:70%">Save hole & next</button>
+      </div>
+      <div class="msg" id="saveMsg" style="text-align:center"></div>
+    </div>
+
+    <div class="card">
+      <h2>Scorecard</h2>
+      <div class="scroll"><table class="card-tbl" id="cardTbl"></table></div>
+      <div class="msg" style="color:var(--muted)">Tap a score to jump to that hole.</div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="league.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let M = null, weekId = sessionStorage.getItem('lsWeek') || '', matchId = '', group = localStorage.getItem('lsGroup') || 'all';
+  let hole = null, vals = {}, dirty = false;
+  const code = () => localStorage.getItem('leagueCode') || '';
+  const adminPin = () => sessionStorage.getItem('leaguePin') || '';
+  const groups = { all: TIERS, ab: ['A', 'B'], cd: ['C', 'D'] };
+
+  window.saveCode = () => { localStorage.setItem('leagueCode', $('code').value.trim()); start(); };
+  $('week').onchange = () => { weekId = $('week').value; sessionStorage.setItem('lsWeek', weekId); matchId = ''; hole = null; draw(); };
+  $('match').onchange = () => { matchId = $('match').value; remember(); hole = null; draw(); };
+  window.setGroup = g => { group = g; localStorage.setItem('lsGroup', g); hole = null; draw(); };
+
+  function remember() {
+    const mu = curMatch(); if (mu) localStorage.setItem('lsTeam', mu.t1.id);
+  }
+  const curWeek = () => M.weekById[weekId] || M.current;
+  function curMatch() {
+    const w = curWeek(); if (!w) return null;
+    const list = w.matchups.filter(m => m.t2);
+    let mu = list.find(m => m.id === matchId);
+    if (!mu) { const t = localStorage.getItem('lsTeam'); mu = list.find(m => m.t1.id === t || m.t2.id === t) || list[0]; }
+    if (mu) matchId = mu.id;
+    return mu || null;
+  }
+  // the players this phone is scoring: [{side, key}]
+  function people() {
+    const mu = curMatch(); if (!mu) return [];
+    const out = [];
+    for (const r of mu.rows) if (groups[group].includes(r.tier)) for (const s of [r.a, r.b]) if (s) out.push(s);
+    return out;
+  }
+  function firstOpenHole() {
+    const ps = people();
+    for (let i = 1; i <= 9; i++) if (ps.some(p => !p.strokes[i - 1])) return i;
+    return 9;
+  }
+  function loadVals() {
+    const w = curWeek(); vals = {};
+    for (const p of people()) vals[p.pid] = p.strokes[hole - 1] || w.pars[hole - 1];
+    dirty = false;
+  }
+  window.moveHole = d => { hole = Math.min(9, Math.max(1, hole + d)); loadVals(); drawEntry(); drawCard(); };
+  window.goHole = h => { hole = h; loadVals(); drawEntry(); drawCard(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  window.bump = (pid, d) => { vals[pid] = Math.max(1, Math.min(15, vals[pid] + d)); dirty = true; drawEntry(); };
+
+  function drawEntry() {
+    const w = curWeek(), ps = people();
+    if (!w || !ps.length) { $('entry').style.display = 'none'; return; }
+    $('entry').style.display = '';
+    const par = w.pars[hole - 1];
+    $('holeTitle').textContent = `Hole ${w.holes[hole - 1]} · Par ${par}`;
+    $('rows').innerHTML = ps.map(p => {
+      const v = vals[p.pid], d = v - par, saved = p.strokes[hole - 1];
+      const st = strokesOn(p.hcp, w.rank[hole - 1]);
+      return `<div class="prow">
+        <div class="n">${p.tier} · ${esc(p.name)}${saved ? '<span class="dot" style="background:var(--green)" title="saved"></span>' : ''}
+          <small>${esc((M.playerById[p.pid] && M.teamById[M.playerById[p.pid].team_id] || {}).name || '')}${st ? ' · ' + '•'.repeat(st) + ' stroke' + (st > 1 ? 's' : '') : ''}</small></div>
+        <button class="ghost" onclick="bump('${p.pid}',-1)">−</button>
+        <div class="v ${parClass(d)}">${v}</div>
+        <button class="ghost" onclick="bump('${p.pid}',1)">+</button></div>`;
+    }).join('');
+    const closed = w.status === 'final';
+    $('saveBtn').disabled = closed && !adminPin();
+    $('weekMsg').innerHTML = closed ? (adminPin() ? '<span style="color:var(--gold)">Week is closed – you\'re editing as admin.</span>'
+      : '<span style="color:var(--red)">This week is closed. Ask the league admin to fix scores.</span>') : '';
+  }
+  function parClass(d) { return d < 0 ? 'under' : d > 0 ? 'over' : 'even'; }
+
+  function drawCard() {
+    const w = curWeek(), ps = people();
+    if (!w) { $('cardTbl').innerHTML = ''; return; }
+    $('cardTbl').innerHTML = `<tr><th>Hole</th>${w.holes.map(h => `<th>${h}</th>`).join('')}<th>Tot</th></tr>
+      <tr><th>Par</th>${w.pars.map(p => `<th>${p}</th>`).join('')}<th>${w.par}</th></tr>` +
+      ps.map(p => `<tr><td>${p.tier} ${esc(p.name.split(' ')[0])}</td>${p.strokes.map((s, i) =>
+        `<td class="h ${i + 1 === hole ? 'cur' : ''} ${s ? parClass(s - w.pars[i]) : ''}" onclick="goHole(${i + 1})">${s || '·'}</td>`).join('')}
+        <td><b>${p.gross || ''}</b></td></tr>`).join('');
+  }
+
+  window.saveHole = async () => {
+    const w = curWeek(), ps = people(), btn = $('saveBtn'), msg = $('saveMsg');
+    btn.disabled = true; msg.textContent = 'Saving…'; msg.className = 'msg';
+    let queued = false;
+    try {
+      for (const p of ps) {
+        if (w.status === 'final') {
+          await rpc('league_action', { p_slug: LEAGUE, p_pin: adminPin(), p_action: 'score',
+            p_args: { weekId: w.id, playerId: p.pid, hole, strokes: vals[p.pid] } });
+        } else {
+          const r = await postScore({ p_slug: LEAGUE, p_code: code() || adminPin(), p_week: w.id, p_player: p.pid, p_hole: hole, p_strokes: vals[p.pid] });
+          queued = queued || r.queued;
+        }
+      }
+      msg.textContent = queued ? `No signal – hole ${w.holes[hole - 1]} is saved on this phone and will send automatically` : `Hole ${w.holes[hole - 1]} saved ✓`;
+      msg.className = 'msg ok';
+      M = await loadLeague();
+      if (hole < 9) hole++;
+      loadVals(); drawEntry(); drawCard();
+    } catch (e) {
+      msg.textContent = e.message; msg.className = 'msg err';
+      if (/scoring code/.test(e.message)) { localStorage.removeItem('leagueCode'); setTimeout(start, 1500); }
+    }
+    btn.disabled = false;
+  };
+
+  function draw() {
+    $('lgName').textContent = M.league.name;
+    const w = curWeek();
+    if (!w) { $('weekMsg').textContent = 'No schedule yet.'; return; }
+    weekId = w.id;
+    $('week').innerHTML = M.weeks.map(x => `<option value="${x.id}" ${x.id === w.id ? 'selected' : ''}>Week ${x.num} · ${fmtDate(x.play_date)} · ${x.nine} 9${x.status === 'final' ? ' (closed)' : ''}</option>`).join('');
+    const mu = curMatch();
+    $('match').innerHTML = w.matchups.filter(m => m.t2).map(m => `<option value="${m.id}" ${mu && m.id === mu.id ? 'selected' : ''}>${esc(m.t1.name)} vs ${esc(m.t2.name)}</option>`).join('');
+    $('group').innerHTML = [['all', 'All 8'], ['ab', 'A & B'], ['cd', 'C & D']].map(([k, l]) =>
+      `<button class="${group === k ? 'on' : ''}" onclick="setGroup('${k}')">${l}</button>`).join('');
+    if (hole === null) { hole = firstOpenHole(); loadVals(); }
+    drawEntry(); drawCard();
+  }
+
+  function start() {
+    if (!code() && !adminPin()) { $('codeCard').style.display = ''; $('app').style.display = 'none'; return; }
+    $('codeCard').style.display = 'none'; $('app').style.display = '';
+    if (window.__watching) return; window.__watching = true;
+    // background refresh never overwrites numbers someone is mid-way through entering
+    watchLeague(m => { M = m; if (!dirty) { const keep = hole; draw(); if (keep) { hole = keep; loadVals(); drawEntry(); } } else drawCard(); });
+  }
+  if (!LEAGUE) location.href = 'league.html'; else start();
+}
+</script>
+</body>
+</html>

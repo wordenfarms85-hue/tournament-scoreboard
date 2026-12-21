@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>League Admin</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .team { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 10px 0; }
+  .team .tr { display: grid; grid-template-columns: 30px minmax(0,1fr) 80px 80px; gap: 6px; align-items: center; margin-top: 6px; }
+  .team .tr b { text-align: center; color: var(--gold); }
+  .team .hd { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  .colhd { display: grid; grid-template-columns: 30px minmax(0,1fr) 80px 80px; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .wk { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .wk .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .pill { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: #0f1813; border: 1px solid var(--line); }
+  .pill.final { border-color: var(--green); color: var(--green); }
+  .help { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+  .si { display: grid; grid-template-columns: 40px repeat(9, minmax(0,1fr)); gap: 4px; align-items: center; }
+  .si input { padding: 6px 2px; text-align: center; font-size: 14px; }
+  .si span { font-size: 11px; color: var(--muted); text-align: center; }
+  #qr { background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
+  #qr svg { display: block; width: 150px; height: 150px; }
+  .sm { padding: 7px 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="top"><h1 id="lgName">League Admin</h1><a href="league.html">Standings</a></header>
+<div class="wrap">
+  <div class="card" id="login">
+    <h2>Sign in</h2>
+    <label>Admin PIN</label><input id="pin" type="password" inputmode="numeric">
+    <div class="btns" style="margin-top:10px"><button onclick="signIn()">Open admin</button></div>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <div id="panel" style="display:none">
+    <div class="card">
+      <h2>Share with the league</h2>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
+        <div id="qr"></div>
+        <div id="shareBox" style="color:var(--muted);line-height:1.7"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Quick test</h2>
+      <p class="help" style="margin-top:0">Fill this league with 6 demo teams, a 10-week schedule, 4 finished weeks and one in progress.
+        This replaces the current teams and schedule.</p>
+      <div class="btns" style="margin-top:8px"><button class="ghost" onclick="demo()">Load demo league</button></div>
+      <div class="msg" id="quickMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Scoring format</h2>
+      <label>Format</label>
+      <select id="format" onchange="fmtHelp()">
+        <option value="match">Match play points – A vs A, B vs B, hole by hole</option>
+        <option value="stroke">Net stroke play – lower net 9 wins each tier</option>
+        <option value="stableford">Stableford points – points per hole, highest wins</option>
+      </select>
+      <p class="help" id="fmtHelp"></p>
+      <div class="row" id="ptsRow"></div>
+      <label style="margin-top:12px"><input type="checkbox" id="skins">Weekly net skins (everyone in the league)</label>
+    </div>
+
+    <div class="card">
+      <h2>Handicaps</h2>
+      <p class="help" style="margin-top:0">Enter each player's starting 9-hole handicap below. Once a player has enough rounds,
+        the app takes over and keeps it updated each week you close.</p>
+      <div class="row">
+        <div><label>Use % of average</label><input id="hPct" type="number" min="50" max="100"></div>
+        <div><label>Last N rounds</label><input id="hRounds" type="number" min="1" max="20"></div>
+        <div><label>Rounds before app takes over</label><input id="hMin" type="number" min="1" max="10"></div>
+        <div><label>Max handicap</label><input id="hMax" type="number" min="1" max="36"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Course</h2>
+      <label>Which nine</label>
+      <select id="nineMode"><option value="alternate">Alternate front and back</option><option value="front">Always front 9</option><option value="back">Always back 9</option></select>
+      <p class="help">Each week's nine can also be changed below. Takes effect for new schedules.</p>
+      <label>Par and stroke index (hardest hole = 1)</label>
+      <div class="si" id="siGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>Teams <small style="text-transform:none;letter-spacing:0">(A = best player, D = highest handicap)</small></h2>
+      <div id="teams"></div>
+      <div class="btns"><button class="ghost" onclick="addTeam()">+ Add team</button></div>
+    </div>
+
+    <div class="card">
+      <h2>League</h2>
+      <div class="row">
+        <div><label>League name</label><input id="lName"></div>
+        <div><label>Scoring code for players</label><input id="lCode" inputmode="numeric"></div>
+        <div><label>New admin PIN (blank = keep)</label><input id="lPin" inputmode="numeric"></div>
+      </div>
+    </div>
+
+    <div class="card" style="position:sticky;bottom:0;z-index:5">
+      <div class="btns"><button onclick="saveAll()">Save settings & teams</button></div>
+      <div class="msg" id="saveMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Schedule</h2>
+      <p class="help" style="margin-top:0">Builds a round robin so every team plays every other team. Odd number of teams = one bye a week.</p>
+      <div class="row">
+        <div><label>Number of weeks</label><input id="sWeeks" type="number" min="1" max="40" value="12"></div>
+        <div><label>First week</label><input id="sStart" type="date"></div>
+      </div>
+      <div class="btns" style="margin-top:10px"><button class="ghost" onclick="buildSchedule()">Build schedule</button></div>
+      <div class="msg" id="schedMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Weeks</h2>
+      <p class="help" style="margin-top:0">Close a week when everyone's in. That locks scores, counts its points in the standings,
+        and updates handicaps for the next week.</p>
+      <div id="weeks"></div>
+      <div class="msg" id="weekMsg"></div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="league.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let PIN = sessionStorage.getItem('leaguePin') || '', A = null, M = null, teams = [], watching = false;
+
+  async function admin(action, args) {
+    return rpc('league_action', { p_slug: LEAGUE, p_pin: PIN, p_action: action, p_args: args || {} });
+  }
+  window.signIn = async () => {
+    PIN = $('pin').value || PIN;
+    try {
+      A = await rpc('league_admin_get', { p_slug: LEAGUE, p_pin: PIN });
+      sessionStorage.setItem('leaguePin', PIN);
+      $('login').style.display = 'none'; $('panel').style.display = '';
+      fill();
+      if (!watching) { watching = true; watchLeague(m => { M = m; drawWeeks(); }); }
+    } catch (e) { $('loginMsg').textContent = e.message; $('loginMsg').className = 'msg err'; }
+  };
+  async function reload() { A = await rpc('league_admin_get', { p_slug: LEAGUE, p_pin: PIN }); fill(); }
+
+  const PTS = {
+    match: [['hole', 'Points per hole won (half for a tie)'], ['overall', 'Points for lower match total'], ['team', 'Team bonus: lower team net']],
+    stroke: [['win', 'Points for winning a tier'], ['tie', 'Points each for a tie'], ['team', 'Team bonus: lower team net']],
+    stableford: [['team', 'Team bonus: higher team total']],
+  };
+  const HELP = {
+    match: 'Each player plays the same tier on the other team. The higher handicap gets the difference in strokes on the hardest holes. ' +
+      'Points for each hole won, plus points for the lower total over the 9. Most common league format.',
+    stroke: 'Each player\'s 9-hole net score (gross minus full handicap) against the same tier on the other team. Lower net wins the points.',
+    stableford: 'Net points on every hole: bogey 1, par 2, birdie 3, eagle 4. Every player\'s points count for the team, so nobody is out of it after a blow-up hole.',
+  };
+  window.fmtHelp = () => {
+    const f = $('format').value, P = { ...DEFAULTS.points, ...((A.league.settings || {}).points || {}) };
+    $('fmtHelp').textContent = HELP[f];
+    $('ptsRow').innerHTML = PTS[f].map(([k, l]) => `<div><label>${l}</label><input data-pt="${k}" type="number" step="0.5" min="0" value="${P[k]}"></div>`).join('');
+  };
+
+  function fill() {
+    const L = A.league, S = { ...DEFAULTS, ...(L.settings || {}) }, H = { ...DEFAULTS.hcp, ...(S.hcp || {}) };
+    $('lgName').textContent = L.name + ' – Admin';
+    $('lName').value = L.name; $('lCode').value = A.scoreCode;
+    $('format').value = S.format; fmtHelp();
+    $('skins').checked = !!S.skins;
+    $('hPct').value = H.pct; $('hRounds').value = H.rounds; $('hMin').value = H.minRounds; $('hMax').value = H.max;
+    $('nineMode').value = S.nineMode || 'alternate';
+    const row = (label, key, from) => `<span>${label}</span>` + Array.from({ length: 9 }, (_, i) =>
+      `<input type="number" data-${key}="${from + i}" value="${S[key === 'par' ? 'pars' : 'si'][from + i]}">`).join('');
+    $('siGrid').innerHTML = `<span></span>${Array.from({ length: 9 }, (_, i) => `<span>${i + 1}</span>`).join('')}` +
+      row('Par', 'par', 0) + row('SI', 'si', 0) +
+      `<span></span>${Array.from({ length: 9 }, (_, i) => `<span>${i + 10}</span>`).join('')}` + row('Par', 'par', 9) + row('SI', 'si', 9);
+    teams = JSON.parse(JSON.stringify(A.teams));
+    drawTeams();
+    const base = location.href.replace(/[^/]*$/, '');
+    const scoreUrl = base + 'league-score.html?l=' + LEAGUE;
+    $('shareBox').innerHTML = `League code <b style="color:var(--text);font-size:18px">${esc(LEAGUE)}</b><br>
+      Scoring code <b style="color:var(--text);font-size:18px">${esc(A.scoreCode)}</b><br>
+      Standings: <a href="${base}league.html?l=${LEAGUE}">${esc(base)}league.html?l=${esc(LEAGUE)}</a><br>
+      Players score at: <a href="${scoreUrl}">${esc(scoreUrl)}</a>`;
+    try { const q = qrcode(0, 'M'); q.addData(scoreUrl); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0 }); } catch (e) {}
+  }
+
+  function drawTeams() {
+    $('teams').innerHTML = teams.map((t, i) => `<div class="team">
+      <div class="hd"><input data-t="${i}" data-k="name" value="${esc(t.name)}" placeholder="Team name">
+        <button class="danger sm" onclick="readTeams();teams.splice(${i},1);drawTeams()">Remove</button></div>
+      <div class="colhd"><span></span><span>Player</span><span>Start hcp</span><span>Fixed hcp</span></div>
+      ${TIERS.map(tier => { const p = (t.players || {})[tier] || {}; return `<div class="tr"><b>${tier}</b>
+        <input data-t="${i}" data-tier="${tier}" data-k="name" value="${esc(p.name || '')}" placeholder="${tier} player">
+        <input data-t="${i}" data-tier="${tier}" data-k="startHcp" type="number" step="0.1" value="${p.startHcp ?? ''}">
+        <input data-t="${i}" data-tier="${tier}" data-k="hcpOverride" type="number" step="0.1" value="${p.hcpOverride ?? ''}" placeholder="auto"></div>`; }).join('')}
+    </div>`).join('') || '<p class="help">No teams yet.</p>';
+  }
+  window.readTeams = () => {
+    document.querySelectorAll('#teams input').forEach(inp => {
+      const t = teams[+inp.dataset.t]; if (!t) return;
+      if (!inp.dataset.tier) { t.name = inp.value; return; }
+      t.players = t.players || {};
+      const p = (t.players[inp.dataset.tier] ||= {});
+      p[inp.dataset.k] = inp.value;
+    });
+  };
+  window.addTeam = () => { readTeams(); teams.push({ name: '', players: {} }); drawTeams(); };
+
+  window.saveAll = async () => {
+    readTeams();
+    const points = {}; document.querySelectorAll('[data-pt]').forEach(i => points[i.dataset.pt] = +i.value || 0);
+    const pars = Array.from({ length: 18 }, (_, i) => +document.querySelector(`[data-par="${i}"]`).value || 4);
+    const si = Array.from({ length: 18 }, (_, i) => +document.querySelector(`[data-si="${i}"]`).value || i + 1);
+    const m = $('saveMsg');
+    if (new Set(si).size !== 18 || si.some(x => x < 1 || x > 18)) { m.textContent = 'Stroke index needs each number 1–18 once.'; m.className = 'msg err'; return; }
+    const S = { ...DEFAULTS, ...(A.league.settings || {}) };
+    const settings = { ...S, format: $('format').value, points: { ...S.points, ...points }, skins: $('skins').checked,
+      hcp: { pct: +$('hPct').value || 90, rounds: +$('hRounds').value || 5, minRounds: +$('hMin').value || 3, max: +$('hMax').value || 18 },
+      nineMode: $('nineMode').value, pars, si };
+    try {
+      await rpc('league_admin_save', { p_slug: LEAGUE, p_pin: PIN, p_data: { name: $('lName').value, settings,
+        scoreCode: $('lCode').value, newPin: $('lPin').value, teams } });
+      if ($('lPin').value) { PIN = $('lPin').value; sessionStorage.setItem('leaguePin', PIN); $('lPin').value = ''; }
+      await reload();
+      m.textContent = 'Saved ✓'; m.className = 'msg ok';
+    } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+  };
+
+  window.demo = async () => {
+    if (!confirm('Replace this league\'s teams and schedule with demo data?')) return;
+    try { await admin('demo'); await reload(); $('quickMsg').textContent = 'Demo loaded ✓'; $('quickMsg').className = 'msg ok'; }
+    catch (e) { $('quickMsg').textContent = e.message; $('quickMsg').className = 'msg err'; }
+  };
+  window.buildSchedule = async () => {
+    const m = $('schedMsg');
+    if (!confirm('Build a new schedule? This replaces the current one.')) return;
+    try { await admin('schedule', { weeks: +$('sWeeks').value, start: $('sStart').value }); m.textContent = 'Schedule built ✓'; m.className = 'msg ok'; }
+    catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+  };
+  window.weekAct = async (action, args) => {
+    const m = $('weekMsg');
+    try { await admin(action, args); m.textContent = 'Done ✓'; m.className = 'msg ok'; }
+    catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+  };
+  window.addSub = id => weekAct('sub', { weekId: id, playerId: $('sp-' + id).value, name: $('sn-' + id).value, hcp: $('sh-' + id).value });
+  window.editScores = id => { sessionStorage.setItem('lsWeek', id); location.href = 'league-score.html?l=' + LEAGUE; };
+
+  function drawWeeks() {
+    if (!M) return;
+    if (!$('sStart').value) { const d = new Date(); $('sStart').value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    const plist = M.players.slice().sort((a, b) => a.teamSort - b.teamSort || a.tier.localeCompare(b.tier));
+    $('weeks').innerHTML = M.weeks.map(w => {
+      const subs = Object.entries(M.subs[w.id] || {});
+      const entered = Object.values(M.scores[w.id] || {}).reduce((a, arr) => a + arr.filter(Boolean).length, 0);
+      return `<div class="wk"><div class="top">
+        <div><b>Week ${w.num}</b> · <input type="date" value="${w.play_date || ''}" style="width:auto;padding:4px;font-size:13px"
+            onchange="weekAct('weekinfo',{weekId:'${w.id}',date:this.value})">
+          <select style="width:auto;padding:4px;font-size:13px" onchange="weekAct('weekinfo',{weekId:'${w.id}',nine:this.value})">
+            <option value="front" ${w.nine === 'front' ? 'selected' : ''}>Front 9</option><option value="back" ${w.nine === 'back' ? 'selected' : ''}>Back 9</option></select>
+          <span class="pill ${w.status}">${w.status === 'final' ? 'Closed' : 'Open'}</span> <span class="help">${entered} scores in</span></div>
+        <div class="btns">${w.status === 'final'
+          ? `<button class="ghost sm" onclick="weekAct('reopen',{weekId:'${w.id}'})">Reopen</button>`
+          : `<button class="sm" onclick="if(confirm('Close week ${w.num}? Missing players count as forfeits.'))weekAct('finalize',{weekId:'${w.id}'})">Close week</button>`}
+          <button class="ghost sm" onclick="editScores('${w.id}')">Edit scores</button></div></div>
+        <div class="help">${w.matchups.map(mu => mu.t2 ? `${esc(mu.t1.name)} vs ${esc(mu.t2.name)}` : `${esc(mu.t1.name)} bye`).join(' · ')}</div>
+        ${subs.map(([pid, s]) => `<div class="help">Sub: <b style="color:var(--blue)">${esc(s.name)}</b> (hcp ${fmtHcp(s.hcp)}) for ${esc((M.playerById[pid] || {}).name)}
+          <a href="#" onclick="weekAct('sub',{weekId:'${w.id}',playerId:'${pid}',name:''});return false">remove</a></div>`).join('')}
+        <details style="margin-top:6px"><summary class="help" style="cursor:pointer">Add a sub</summary>
+          <div class="row" style="margin-top:6px">
+            <select id="sp-${w.id}">${plist.map(p => `<option value="${p.id}">${p.tier} · ${esc(p.name)} (${esc(p.team)})</option>`).join('')}</select>
+            <input id="sn-${w.id}" placeholder="Sub's name"><input id="sh-${w.id}" type="number" step="0.1" placeholder="Sub hcp">
+            <button class="sm" onclick="addSub('${w.id}')">Add sub</button></div></details>
+      </div>`;
+    }).join('') || '<p class="help">No schedule yet.</p>';
+  }
+
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
+  if (!LEAGUE) location.href = 'league.html'; else if (PIN) signIn();
+}
+</script>
+</body>
+</html>
