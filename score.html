@@ -54,6 +54,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="courses.js"></script>
 <script src="common.js"></script>
 <script>
 let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
@@ -109,7 +110,8 @@ function drawEntry() {
   if (!t || hole === null) { $('entry').style.display = 'none'; return; }
   const par = S.event.pars[hole - 1];
   $('entry').style.display = '';
-  $('holeTitle').textContent = (S.event.rounds > 1 ? `Round ${curRound()} · ` : '') + `Hole ${hole} · Par ${par}`;
+  const yd = yds(S.event.course, hole);
+  $('holeTitle').textContent = (S.event.rounds > 1 ? `Round ${curRound()} · ` : '') + `Hole ${hole} · Par ${par}` + (yd ? ` · ${yd} yds` : '');
   $('strokes').textContent = strokes;
   const d = strokes - par;
   const names = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' };

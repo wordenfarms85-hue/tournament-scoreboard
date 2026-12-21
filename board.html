@@ -31,7 +31,7 @@
   <div class="bd-top">
     <div class="bd-hole"><div class="l">HOLE</div><div class="n" id="holeNum">1</div></div>
     <div class="bd-info"><div class="ev" id="evName">Loading…</div><div class="sub" id="evSub"></div></div>
-    <div class="bd-par"><div class="l">PAR</div><div class="n" id="parNum">4</div></div>
+    <div class="bd-par"><div class="l">PAR</div><div class="n" id="parNum">4</div><div class="l" id="ydsNum" style="margin-top:.6vh"></div></div>
   </div>
   <div class="bd-main" id="main"></div>
   <div class="bd-ticker"><div class="lbl">LIVE</div><div class="track" id="ticker"></div></div>
@@ -39,6 +39,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="courses.js"></script>
 <script src="common.js"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
@@ -172,6 +173,8 @@ function next() {
 function renderStatic(s) {
   document.getElementById('holeNum').textContent = HOLE;
   document.getElementById('parNum').textContent = s.event.pars[HOLE - 1];
+  const y = yds(s.event.course, HOLE);
+  document.getElementById('ydsNum').textContent = y ? y + ' YDS' : '';
   document.getElementById('evName').textContent = s.event.name;
   const started = s.leaderboard.filter(r => r.thru > 0).length;
   document.getElementById('evSub').textContent = (s.event.rounds > 1 ? `Round ${s.event.currentRound} of ${s.event.rounds} · ` : '') +

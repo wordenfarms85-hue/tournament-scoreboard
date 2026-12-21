@@ -61,6 +61,12 @@
     </div>
 
     <div class="card">
+      <h2>Course</h2>
+      <p style="color:var(--muted);font-size:13px;margin-top:0">Pick the course to fill in par for all 18 holes and show yardages on the boards and phones.</p>
+      <div id="coursePicker"></div>
+    </div>
+
+    <div class="card">
       <h2>Event</h2>
       <div class="row">
         <div><label>Event name</label><input id="evName"></div>
@@ -109,6 +115,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="courses.js"></script>
 <script src="common.js"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
@@ -143,7 +150,14 @@ async function announce() {
   await act('announce', { text }); $('ann').value = '';
 }
 
+let picker = null;
 function fill(state) {
+  const ref = state.event.course || {};
+  if (!picker) picker = mountCoursePicker($('coursePicker'), { kind: 'event', slug: EVENT, pin: () => PIN, current: ref,
+    onPick: async (course, tee) => {
+      await rpc('set_event_course', { p_slug: EVENT, p_pin: PIN, p_course: course ? course.id : null, p_tee: tee });
+      const r = await api.post('/api/admin/check', { pin: PIN }); fill(r.state);
+    } });
   const base = location.href.replace(/[^/]*$/, '');
   $('shareBox').innerHTML = `Event code <b style="color:var(--text);font-size:18px">${esc(EVENT)}</b><br>
     Teams score at <a href="${eventLink('score.html')}">${esc(base + eventLink('score.html'))}</a><br>

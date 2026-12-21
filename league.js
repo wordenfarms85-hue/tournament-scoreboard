@@ -101,6 +101,7 @@ async function loadLeague() {
   ]);
   const raw = { L, teams, players, weeks, matchups, subs, scores };
   const m = computeLeague(raw);
+  m.course = typeof courseInfo === 'function' ? await courseInfo((L.settings || {}).course) : null;
   m.version = hash(JSON.stringify([raw, lq()]));
   return m;
 }

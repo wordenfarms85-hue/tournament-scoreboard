@@ -68,6 +68,7 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="courses.js"></script>
 <script src="league.js"></script>
 <script>
 {
@@ -121,7 +122,8 @@
     if (!w || !ps.length) { $('entry').style.display = 'none'; return; }
     $('entry').style.display = '';
     const par = w.pars[hole - 1];
-    $('holeTitle').textContent = `Hole ${w.holes[hole - 1]} · Par ${par}`;
+    const yd = yds(M.course, w.holes[hole - 1]);
+    $('holeTitle').textContent = `Hole ${w.holes[hole - 1]} · Par ${par}` + (yd ? ` · ${yd}` : '');
     $('rows').innerHTML = ps.map(p => {
       const v = vals[p.pid], d = v - par, saved = p.strokes[hole - 1];
       // strokes this player actually gets here: match play = the difference vs. the opponent, otherwise full handicap

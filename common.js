@@ -185,6 +185,7 @@ const api = {
       rest('feed?event_id=eq.' + ev.id + '&select=t,text,kind&order=id.desc&limit=15'),
     ]);
     const s = compute(ev, teams, entries, feed);
+    s.event.course = typeof courseInfo === 'function' ? await courseInfo(ev.course) : null;
     s.version = hashOf(JSON.stringify([ev, teams, entries, feed, queue()]));
     return s;
   },
@@ -221,7 +222,7 @@ const api = {
     return { ok: true, state: {
       event: { name: e.name, format: e.format, pars: e.pars, skins: e.skins, carryover: e.carryover,
         skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode,
-        rounds: e.rounds || 1, currentRound: e.current_round || 1 },
+        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {} },
       teams: g.teams || [], sponsors: e.sponsors || {}, titleSponsor: e.title_sponsor || {},
     } };
   },

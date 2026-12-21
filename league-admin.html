@@ -79,6 +79,8 @@
 
     <div class="card">
       <h2>Course</h2>
+      <div id="coursePicker"></div>
+      <p class="help">Picking a course fills in par and stroke index below and shows yardages on the scoring page. Or type them in by hand.</p>
       <label>Which nine</label>
       <select id="nineMode"><option value="alternate">Alternate front and back</option><option value="front">Always front 9</option><option value="back">Always back 9</option></select>
       <p class="help">Each week's nine can also be changed below. Takes effect for new schedules.</p>
@@ -129,6 +131,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="courses.js"></script>
 <script src="league.js"></script>
 <script>
 {
@@ -181,6 +184,16 @@
       row('Par', 'par', 0) + row('SI', 'si', 0) +
       `<span></span>${Array.from({ length: 9 }, (_, i) => `<span>${i + 10}</span>`).join('')}` + row('Par', 'par', 9) + row('SI', 'si', 9);
     teams = JSON.parse(JSON.stringify(A.teams));
+    if (!window.__picker) window.__picker = mountCoursePicker($('coursePicker'), { kind: 'league', slug: LEAGUE, pin: () => PIN,
+      current: S.course || {}, onPick: async (course, tee) => {
+        if (course) for (let i = 0; i < 18; i++) {
+          document.querySelector(`[data-par="${i}"]`).value = course.pars[i];
+          document.querySelector(`[data-si="${i}"]`).value = course.si[i];
+        }
+        A.league.settings = { ...(A.league.settings || {}), course: course ? { id: course.id, name: course.name, tee } : {} };
+        await saveAll();
+        if ($('saveMsg').className.includes('err')) throw new Error($('saveMsg').textContent);
+      } });
     drawTeams();
     const base = location.href.replace(/[^/]*$/, '');
     const scoreUrl = base + 'league-score.html?l=' + LEAGUE;
