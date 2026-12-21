@@ -6,14 +6,14 @@
 }
 .brandbar { display: flex; align-items: center; gap: 8px; padding: 7px 16px; background: var(--forest); color: var(--cream);
   text-decoration: none; font-size: 13px; border-bottom: 2px solid var(--green); }
-.brandbar svg { color: var(--green); flex: none; }
+.brandbar svg { flex: none; }
 .brandbar b { font-family: Georgia, "Times New Roman", serif; font-size: 17px; letter-spacing: .02em; }
 .brandbar span { color: #cfc6b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brandfoot { text-align: center; color: var(--muted); font-size: 12px; padding: 24px 16px 32px; }
 .brandfoot b { font-family: Georgia, serif; color: var(--text); }
 .brandtag { position: fixed; right: 1vw; bottom: 7.6vh; display: flex; align-items: center; gap: .5vw; color: var(--cream);
   background: rgba(14,29,21,.85); padding: .4vh .8vw; border-radius: .8vh; font: 700 1.8vh Georgia, serif; z-index: 30; opacity: .9; }
-.brandtag svg { width: 2vh; height: 2vh; color: var(--green); }
+.brandtag svg { width: 2.6vh; height: 2.6vh; }
 body.sun .brandtag { background: rgba(255,255,255,.85); color: #1f4d36; }
 @media print { .brandbar, .brandfoot { display: none !important; } }
 * { box-sizing: border-box; }

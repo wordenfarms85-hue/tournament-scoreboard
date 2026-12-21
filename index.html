@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Tournament Scoring</title>
-<link rel="stylesheet" href="style.css?v=202612211239">
+<link rel="stylesheet" href="style.css?v=202612211247">
 <style>
   #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
   #qr img, #qr svg { display: block; width: 220px; height: 220px; }
@@ -51,6 +51,7 @@
       <div class="qrwrap">
         <div id="qr"></div>
         <div>
+          <img src="assets/mark.svg" alt="" style="width:56px;height:56px;background:#1f4d36;border-radius:12px;padding:6px;box-sizing:border-box">
           <div style="font-family:Georgia,serif;font-size:26px;font-weight:700">Foretally</div>
           <div style="font-size:20px;font-weight:800">Scan to enter your scores</div>
           <div style="font-size:13px;color:var(--muted)">Live scoring by Mulligan Outfitters</div>
@@ -75,9 +76,9 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211239"></script>
-<script src="brand.js?v=202612211239"></script>
-<script src="common.js?v=202612211239"></script>
+<script src="config.js?v=202612211247"></script>
+<script src="brand.js?v=202612211247"></script>
+<script src="common.js?v=202612211247"></script>
 <script>
 const $ = id => document.getElementById(id);
 function openEvent() {
