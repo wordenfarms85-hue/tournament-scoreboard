@@ -1,0 +1,278 @@
+// Online (Supabase) version of the scoreboard helpers.
+// Pages use the same api.state() / api.post() / poll() calls as the laptop version.
+const CFG = window.SCOREBOARD_CONFIG;
+const QKEY = 'scoreQueue';
+
+// ---------- which event ----------
+const EVENT = (() => {
+  const p = new URLSearchParams(location.search).get('e');
+  if (p) localStorage.setItem('eventSlug', p.trim().toLowerCase());
+  return localStorage.getItem('eventSlug') || '';
+})();
+function eventLink(page) { return page + (page.includes('?') ? '&' : '?') + 'e=' + encodeURIComponent(EVENT); }
+// Keep ?e= on every link between pages, so a shared link always opens the right event.
+document.addEventListener('DOMContentLoaded', () => {
+  if (!EVENT) return;
+  document.querySelectorAll('a[href]').forEach(a => {
+    const h = a.getAttribute('href');
+    if (/^[a-z]+\.html/.test(h) && !/[?&]e=/.test(h)) a.setAttribute('href', eventLink(h));
+  });
+});
+
+// ---------- REST + RPC ----------
+async function rest(path) {
+  const r = await fetch(CFG.url + '/rest/v1/' + path, {
+    headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key }, cache: 'no-store',
+  });
+  if (!r.ok) throw new Error('Server error ' + r.status);
+  return r.json();
+}
+class NetworkError extends Error {}
+async function rpc(name, args) {
+  let r;
+  try {
+    r = await fetch(CFG.url + '/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { apikey: CFG.key, Authorization: 'Bearer ' + CFG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    });
+  } catch (e) { throw new NetworkError('No connection'); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && (j.message || j.hint)) || 'Request failed (' + r.status + ')');
+  if (j && j.ok === false) throw new Error(j.error || 'Request failed');
+  return j;
+}
+
+// ---------- offline score queue ----------
+function queue() { try { return JSON.parse(localStorage.getItem(QKEY) || '[]'); } catch (e) { return []; } }
+function setQueue(q) { localStorage.setItem(QKEY, JSON.stringify(q)); showQueue(); }
+let flushing = false;
+async function flushQueue() {
+  if (flushing) return;
+  flushing = true;
+  try {
+    let q = queue();
+    while (q.length) {
+      const item = q[0];
+      try { await rpc('post_score', item.args); }
+      catch (e) {
+        if (e instanceof NetworkError) break;           // still no signal; try later
+        item.error = e.message;                          // real problem (e.g. wrong code): drop it, but say so
+        localStorage.setItem('scoreQueueError', `Hole ${item.args.p_hole}: ${e.message}`);
+      }
+      q = queue(); q.shift(); setQueue(q);
+    }
+  } finally { flushing = false; }
+}
+window.addEventListener('online', flushQueue);
+setInterval(flushQueue, 10000);
+function showQueue() {
+  let el = document.getElementById('queueBadge');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'queueBadge';
+    el.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#ffd24a;color:#2a2000;' +
+      'font-weight:700;padding:10px 16px;border-radius:999px;box-shadow:0 4px 18px rgba(0,0,0,.4);z-index:50;font-size:14px;display:none';
+    (document.body || document.documentElement).appendChild(el);
+  }
+  const n = queue().length, err = localStorage.getItem('scoreQueueError');
+  el.style.display = n || err ? '' : 'none';
+  document.body && (document.body.style.paddingBottom = n || err ? '80px' : '');
+  el.style.background = n ? '#ffd24a' : '#ff6b6b';
+  el.textContent = n ? `${n} score${n > 1 ? 's' : ''} waiting for signal – will send automatically`
+    : err ? `Not saved – ${err} (tap to dismiss)` : '';
+  el.onclick = () => { localStorage.removeItem('scoreQueueError'); showQueue(); };
+}
+document.addEventListener('DOMContentLoaded', () => { showQueue(); flushQueue(); });
+
+// ---------- load + compute ----------
+let EVENT_ID = null;
+function officialOf(e, mode) {
+  if (e.admin) return e.admin;
+  if (mode === 'self') return e.self;
+  if (mode === 'marker') return e.marker;
+  return e.marker || e.self;
+}
+function compute(ev, teams, entries, feed) {
+  const mode = ev.score_mode, pars = ev.pars;
+  const event = {
+    name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
+    skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
+  };
+  // entries, plus anything still waiting on this phone
+  const byTeam = {};
+  for (const x of entries) ((byTeam[x.team_id] ||= {})[x.hole] ||= {})[x.role] = x.strokes;
+  for (const q of queue()) {
+    if (q.event !== EVENT) continue;
+    const a = q.args, role = a.p_by === a.p_team ? 'self' : 'marker';
+    const slot = ((byTeam[a.p_team] ||= {})[a.p_hole] ||= {});
+    if (a.p_strokes) slot[role] = a.p_strokes; else delete slot[role];
+  }
+  teams.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+  const names = Object.fromEntries(teams.map(t => [t.id, t.name]));
+  const rows = teams.map(t => {
+    const ent = {}, holes = {}, disputes = [], pending = [];
+    for (const [h, e] of Object.entries(byTeam[t.id] || {})) {
+      if (!Object.keys(e).length) continue;
+      ent[h] = e;
+      const off = officialOf(e, mode);
+      if (off) holes[h] = off;
+      if (mode === 'both' && !e.admin) {
+        if (e.self && e.marker && e.self !== e.marker) disputes.push(+h);
+        else if ((e.self || e.marker) && !(e.self && e.marker)) pending.push(+h);
+      }
+    }
+    const played = Object.entries(holes);
+    const strokes = played.reduce((a, [, s]) => a + s, 0);
+    const parPlayed = played.reduce((a, [h]) => a + pars[h - 1], 0);
+    return {
+      id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole,
+      scorer: t.scorer, scorerName: names[t.scorer] || null, entries: ent,
+      disputes: disputes.sort((a, b) => a - b), pending: pending.sort((a, b) => a - b),
+      thru: played.length, strokes, toPar: strokes - parPlayed, holes,
+    };
+  });
+  rows.sort((a, b) => (a.thru === 0) - (b.thru === 0) || a.toPar - b.toPar || b.thru - a.thru ||
+    a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  const leaderboard = rank(rows);
+
+  const skins = []; let carry = 0; const n = rows.length;
+  for (let h = 1; h <= 18; h++) {
+    const posted = rows.filter(r => r.holes[h]).map(r => [r.name, r.holes[h]]);
+    if (!n || posted.length < n) { skins.push({ hole: h, status: 'open', posted: posted.length, of: n }); continue; }
+    const best = Math.min(...posted.map(p => p[1]));
+    const win = posted.filter(p => p[1] === best);
+    if (win.length === 1) {
+      skins.push({ hole: h, status: 'won', team: win[0][0], score: best, skins: 1 + carry, value: event.skinValue * (1 + carry) });
+      carry = 0;
+    } else {
+      skins.push({ hole: h, status: 'tied', score: best, teams: win.length });
+      if (event.carryover) carry++;
+    }
+  }
+  return {
+    event, leaderboard, skins,
+    teams: teams.map(t => ({ id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, scorer: t.scorer })),
+    sponsors: ev.sponsors || {}, titleSponsor: ev.title_sponsor || {},
+    feed: feed.map(f => ({ t: Date.parse(f.t) / 1000, text: f.text, kind: f.kind })),
+  };
+}
+function hashOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+
+const api = {
+  async state() {
+    if (!EVENT) throw new Error('No event picked');
+    const evs = await rest('events?slug=eq.' + encodeURIComponent(EVENT) + '&select=*');
+    if (!evs.length) throw new Error('Event not found – check the event code');
+    const ev = evs[0]; EVENT_ID = ev.id;
+    const [teams, entries, feed] = await Promise.all([
+      rest('teams?event_id=eq.' + ev.id + '&select=*'),
+      rest('entries?event_id=eq.' + ev.id + '&select=team_id,hole,role,strokes'),
+      rest('feed?event_id=eq.' + ev.id + '&select=t,text,kind&order=id.desc&limit=15'),
+    ]);
+    const s = compute(ev, teams, entries, feed);
+    s.version = hashOf(JSON.stringify([ev, teams, entries, feed, queue()]));
+    return s;
+  },
+
+  // Same paths as the laptop server, mapped onto the database functions.
+  async post(path, body) {
+    body = body || {};
+    if (path === '/api/score') {
+      const args = { p_slug: EVENT, p_team: body.teamId, p_by: body.byTeamId || body.teamId,
+        p_hole: body.hole, p_strokes: body.strokes || 0, p_code: body.code || '' };
+      try {
+        await flushQueue();
+        if (queue().length) throw new NetworkError('queued behind others');
+        await rpc('post_score', args);
+        return { ok: true };
+      } catch (e) {
+        if (!(e instanceof NetworkError)) throw e;
+        const q = queue(); q.push({ event: EVENT, args, at: Date.now() }); setQueue(q);
+        return { ok: true, queued: true };
+      }
+    }
+    const m = path.match(/^\/api\/admin\/(\w+)$/);
+    if (!m) throw new Error('Unknown request');
+    const action = m[1], pin = body.pin;
+    if (action === 'save') {
+      const { pin: _, ...data } = body;
+      await rpc('admin_save', { p_slug: EVENT, p_pin: pin, p_data: data });
+    } else if (action !== 'check') {
+      const { pin: _, ...args } = body;
+      await rpc('admin_action', { p_slug: EVENT, p_pin: pin, p_action: action, p_args: args });
+    }
+    const g = await rpc('admin_get', { p_slug: EVENT, p_pin: action === 'save' && body.event && body.event.adminPin ? body.event.adminPin : pin });
+    const e = g.event;
+    return { ok: true, state: {
+      event: { name: e.name, format: e.format, pars: e.pars, skins: e.skins, carryover: e.carryover,
+        skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode },
+      teams: g.teams || [], sponsors: e.sponsors || {}, titleSponsor: e.title_sponsor || {},
+    } };
+  },
+};
+
+// ---------- live updates ----------
+// Realtime push when available, plus a slow poll as a safety net.
+function poll(onState, ms = 2000, onError) {
+  let last = null, timer = null, busy = false, again = false;
+  async function refresh() {
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      const s = await api.state();
+      if (s.version !== last) { last = s.version; onState(s); }
+      document.body.classList.remove('offline');
+    } catch (e) {
+      if (/not found|No event/.test(e.message)) showNoEvent(e.message);
+      else document.body.classList.add('offline');
+      onError && onError(e);
+    }
+    busy = false;
+    if (again) { again = false; refresh(); }
+  }
+  const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };
+  refresh().then(() => {
+    if (window.supabase && EVENT_ID) {
+      const sb = window.supabase.createClient(CFG.url, CFG.key);
+      const f = 'event_id=eq.' + EVENT_ID;
+      sb.channel('ev-' + EVENT_ID)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'entries', filter: f }, soon)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'feed', filter: f }, soon)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'teams', filter: f }, soon)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: 'id=eq.' + EVENT_ID }, soon)
+        .subscribe();
+    }
+  });
+  setInterval(refresh, Math.max(ms, 15000));
+  window.addEventListener('online', refresh);
+}
+function showNoEvent(msg) {
+  if (document.getElementById('noEvent')) return;
+  const d = document.createElement('div'); d.id = 'noEvent';
+  d.style.cssText = 'position:fixed;inset:0;background:#0d1410;color:#eef5ef;display:flex;flex-direction:column;' +
+    'align-items:center;justify-content:center;gap:14px;z-index:99;font-family:system-ui;padding:20px;text-align:center';
+  d.innerHTML = `<div style="font-size:20px;font-weight:700">${esc(msg)}</div>
+    <a href="index.html" style="color:#3ddc84;font-size:18px">Pick an event</a>`;
+  document.body.appendChild(d);
+}
+
+// ---------- small helpers (same as laptop version) ----------
+function toPar(n, thru) { if (!thru) return '–'; if (n === 0) return 'E'; return n > 0 ? '+' + n : String(n); }
+function parClass(n, thru) { if (!thru) return ''; return n < 0 ? 'under' : n > 0 ? 'over' : 'even'; }
+function rank(rows) {
+  const out = rows.map(r => ({ ...r }));
+  let pos = 0, prev = null;
+  out.forEach((r, i) => {
+    const key = r.thru ? r.toPar : null;
+    if (key !== prev) { pos = i + 1; prev = key; }
+    r.pos = r.thru ? pos : null;
+  });
+  const n = {};
+  out.forEach(r => { if (r.pos) n[r.pos] = (n[r.pos] || 0) + 1; });
+  out.forEach(r => { r.posLabel = r.pos ? (n[r.pos] > 1 ? 'T' : '') + r.pos : '-'; });
+  return out;
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function qs(name, fallback) { const v = new URLSearchParams(location.search).get(name); return v === null ? fallback : v; }

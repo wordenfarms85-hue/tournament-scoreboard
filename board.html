@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hole Board</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  /* Sunlight mode: black on white, heavier type, for tablets outdoors */
+  body.board.sun { background: #fff; color: #000; }
+  body.sun .bd-main, body.sun .lb td { color: #000; }
+  body.sun .lb td { border-bottom-color: #ccc; font-weight: 800; }
+  body.sun .lb td.pos, body.sun .lb td.thru { color: #333; }
+  body.sun .lb tr.lead td.name { color: #000; text-decoration: underline; }
+  body.sun .lb td.par.under { color: #c00000; } body.sun .lb td.par.over { color: #0040c0; }
+  body.sun .bd-title { color: #000; }
+  body.sun .bd-info .ev { color: #fff; } body.sun .bd-info .sub { color: #bbb !important; }
+  body.sun .skin { background: #f2f2f2; border-color: #bbb; } body.sun .skin .h { color: #333; }
+  body.sun .skin.won { border-color: #000; } body.sun .skin.won .w { color: #000; }
+  .pickhole { position: fixed; inset: 0; background: #0d1410; z-index: 60; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2vh; padding: 3vh; }
+  .pickhole h1 { margin: 0; font-size: 4vh; }
+  .pickhole .g { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.4vh; width: min(900px, 94vw); }
+  .pickhole button { font-size: 4vh; padding: 2vh 0; }
+  .pickhole label { color: var(--muted); font-size: 2.4vh; display: flex; align-items: center; gap: 1vw; }
+  .tip { position: fixed; right: 1vw; top: 13vh; background: rgba(0,0,0,.7); color: #fff; padding: .8vh 1.2vw;
+    border-radius: 1vh; font-size: 1.8vh; z-index: 40; }
+</style>
+</head>
+<body class="board">
+  <div class="bd-top">
+    <div class="bd-hole"><div class="l">HOLE</div><div class="n" id="holeNum">1</div></div>
+    <div class="bd-info"><div class="ev" id="evName">Loading…</div><div class="sub" id="evSub"></div></div>
+    <div class="bd-par"><div class="l">PAR</div><div class="n" id="parNum">4</div></div>
+  </div>
+  <div class="bd-main" id="main"></div>
+  <div class="bd-ticker"><div class="lbl">LIVE</div><div class="track" id="ticker"></div></div>
+  <div class="bd-spons" id="spons"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+// Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
+const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
+const HOLE = Math.min(18, Math.max(1, parseInt(qs('hole', savedHole || '0')) || 1));
+const NEED_PICK = !qs('hole', null) && !savedHole;
+const SUN = qs('sun', (() => { try { return localStorage.getItem('boardSun'); } catch (e) { return null; } })()) === '1';
+if (SUN) document.body.classList.add('sun');
+const ROTATE = (parseInt(qs('rotate', '8')) || 8) * 1000;
+const ROWS = parseInt(qs('rows', '8')) || 8;
+let S = null, screens = [], idx = 0, timer = null;
+document.title = 'Hole ' + HOLE + ' board';
+
+// ---------- tablet kiosk helpers ----------
+function pickHole() {
+  const d = document.createElement('div'); d.className = 'pickhole';
+  d.innerHTML = `<h1>Which hole is this tablet on?</h1>
+    <div class="g">${Array.from({ length: 18 }, (_, i) => `<button data-h="${i + 1}">${i + 1}</button>`).join('')}</div>
+    <label><input type="checkbox" id="sunBox" ${SUN ? 'checked' : ''}> Sunlight mode (black on white, easier to read outdoors)</label>`;
+  d.querySelectorAll('button').forEach(b => b.onclick = () => {
+    try {
+      localStorage.setItem('boardHole', b.dataset.h);
+      localStorage.setItem('boardSun', d.querySelector('#sunBox').checked ? '1' : '0');
+    } catch (e) {}
+    const u = new URL(location.href); u.searchParams.set('hole', b.dataset.h);
+    u.searchParams.set('sun', d.querySelector('#sunBox').checked ? '1' : '0');
+    location.href = u.toString();
+  });
+  document.body.appendChild(d);
+}
+if (NEED_PICK) pickHole();
+// Keep the screen from sleeping.
+let wake = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', keepAwake);
+keepAwake();
+// One tap: full screen. Long press (2s): change hole or sunlight mode.
+const tip = document.createElement('div'); tip.className = 'tip';
+tip.textContent = 'Tap for full screen · hold 2 sec to change hole';
+document.body.appendChild(tip); setTimeout(() => tip.remove(), 8000);
+let hold = null;
+document.addEventListener('pointerdown', () => { hold = setTimeout(() => { hold = null; pickHole(); }, 2000); });
+document.addEventListener('pointerup', () => {
+  if (!hold) return; clearTimeout(hold); hold = null;
+  if (document.querySelector('.pickhole')) return;
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  keepAwake();
+});
+
+function sponsorFor(s) {
+  return s.sponsors[String(HOLE)] || (s.titleSponsor && s.titleSponsor.name ? { ...s.titleSponsor, color: '#2e7d32' } : null);
+}
+
+function buildScreens(s) {
+  const out = [];
+  const lb = s.leaderboard;
+  const started = lb.filter(r => r.thru > 0);
+  const flights = [...new Set(lb.map(r => r.flight).filter(Boolean))].sort();
+  if (flights.length > 1) {
+    for (const f of flights) {
+      const rows = rank(lb.filter(r => r.flight === f));
+      for (let i = 0; i < Math.min(rows.length, ROWS * 2); i += ROWS)
+        out.push({ type: 'lb', title: 'Flight ' + f, rows: rows.slice(i, i + ROWS), page: i / ROWS });
+    }
+  } else {
+    for (let i = 0; i < Math.max(1, Math.min(lb.length, ROWS * 3)); i += ROWS)
+      out.push({ type: 'lb', title: 'Leaderboard', rows: lb.slice(i, i + ROWS), page: i / ROWS });
+  }
+  if (s.event.skins && started.length) out.push({ type: 'skins' });
+  if (sponsorFor(s)) out.push({ type: 'sponsor' });
+  return out;
+}
+
+function renderLB(sc) {
+  if (!sc.rows.length) return '<div class="empty">Waiting for teams…</div>';
+  const start = sc.page * ROWS;
+  return `<div class="bd-title"><span>${esc(sc.title)}${sc.page ? ' (cont.)' : ''}</span>${dots()}</div>
+  <table class="lb">${sc.rows.map((r, i) => `
+    <tr class="${r.pos === 1 ? 'lead' : ''}">
+      <td class="pos">${esc(r.posLabel)}</td>
+      <td class="name">${esc(r.name)}</td>
+      <td class="par ${parClass(r.toPar, r.thru)}">${toPar(r.toPar, r.thru)}</td>
+      <td class="thru">${r.thru === 18 ? 'F' : r.thru ? 'thru ' + r.thru : '–'}</td>
+    </tr>`).join('')}</table>`;
+}
+
+function renderSkins() {
+  const sk = S.skins;
+  const won = sk.filter(x => x.status === 'won');
+  const total = won.reduce((a, x) => a + (x.value || 0), 0);
+  return `<div class="bd-title"><span>Skins${total ? ' · $' + total.toLocaleString() + ' won' : ''}</span>${dots()}</div>
+  <div class="skins-grid">${sk.map(x => `
+    <div class="skin ${x.status}">
+      <div class="h">#${x.hole}${x.hole === HOLE ? ' ◀' : ''}</div>
+      <div class="w">${x.status === 'won' ? esc(x.team) : x.status === 'tied' ? 'Tied – carry' : x.posted + '/' + x.of}</div>
+      <div class="v">${x.status === 'won' && x.value ? '$' + x.value : x.status === 'won' ? x.skins + ' skin' + (x.skins > 1 ? 's' : '') : '&nbsp;'}</div>
+    </div>`).join('')}</div>`;
+}
+
+function renderSponsor() {
+  const sp = sponsorFor(S);
+  return `<div class="sponsor-full" style="background:${esc(sp.color || '#2e7d32')}">
+    <div class="pre">Hole ${HOLE} sponsored by</div>
+    <div class="name">${esc(sp.name)}</div>
+    <div class="tag">${esc(sp.tagline || '')}</div></div>`;
+}
+
+function dots() {
+  return `<span class="dots">${screens.map((_, i) => `<span class="${i === idx ? 'on' : ''}"></span>`).join('')}</span>`;
+}
+
+function show() {
+  if (!S) return;
+  if (idx >= screens.length) idx = 0;
+  const sc = screens[idx];
+  const main = document.getElementById('main');
+  let html = '<div class="empty">Waiting for teams…</div>';
+  if (sc) html = sc.type === 'lb' ? renderLB(sc) : sc.type === 'skins' ? renderSkins() : renderSponsor();
+  main.innerHTML = `<div class="fade">${html}</div>`;
+  if (sc && sc.type === 'sponsor') main.firstChild.classList.remove('fade');
+}
+
+function next() {
+  idx = screens.length ? (idx + 1) % screens.length : 0;
+  show();
+}
+
+function renderStatic(s) {
+  document.getElementById('holeNum').textContent = HOLE;
+  document.getElementById('parNum').textContent = s.event.pars[HOLE - 1];
+  document.getElementById('evName').textContent = s.event.name;
+  const started = s.leaderboard.filter(r => r.thru > 0).length;
+  document.getElementById('evSub').textContent =
+    `${s.event.format} · ${s.leaderboard.length} teams · ${started} on course`;
+  const feed = s.feed.length ? s.feed : [{ text: 'Live scoring – enter scores on your phone', kind: 'info' }];
+  const t = document.getElementById('ticker');
+  const html = feed.map(f => `<span class="${esc(f.kind)}">${esc(f.text)}</span>`).join('');
+  if (t.dataset.html !== html) { t.dataset.html = html; t.innerHTML = html; }
+  const sp = sponsorFor(s);
+  const bar = document.getElementById('spons');
+  bar.style.background = sp ? (sp.color || '#2e7d32') : '#000';
+  bar.innerHTML = sp ? `<small>Hole ${HOLE} sponsor</small> ${esc(sp.name)}` : '';
+}
+
+poll(s => {
+  S = s;
+  renderStatic(s);
+  const prevType = screens[idx] && screens[idx].type;
+  screens = buildScreens(s);
+  // stay on the same kind of screen when data refreshes
+  const same = screens.findIndex(x => x.type === prevType);
+  idx = same >= 0 ? Math.min(idx, screens.length - 1) : 0;
+  show();
+  if (!timer) timer = setInterval(next, ROTATE);
+}, 2000);
+</script>
+</body>
+</html>

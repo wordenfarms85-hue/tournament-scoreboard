@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Enter Scores</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .tabs { display: flex; gap: 6px; margin-top: 12px; }
+  .tabs button { flex: 1; background: #0f1813; color: var(--text); border: 1px solid var(--line); font-size: 14px; padding: 10px 6px; }
+  .tabs button.on { background: var(--green); color: #062b14; border-color: var(--green); }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .hole-btn.dispute { border-color: var(--red); background: #2a1212; }
+  .hole-btn.dispute small { color: var(--red) !important; }
+  .warn { background: #2a1212; border: 1px solid #6b2626; color: #ffb4b4; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="offline-banner">No signal right now. Keep entering scores – they'll send when signal comes back.</div>
+<header class="top"><h1 id="evName">Enter Scores</h1><a href="leaderboard.html">Leaderboard</a></header>
+<div class="wrap">
+  <div class="card">
+    <h2>Your team</h2>
+    <select id="team"></select>
+    <div id="codeWrap" style="display:none"><label>Your team code (from the starter)</label>
+      <input id="code" inputmode="numeric" placeholder="4-digit code"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="note" id="modeNote"></div>
+    <div class="msg" id="pickMsg"></div>
+  </div>
+
+  <div class="card" id="entry" style="display:none">
+    <div class="namebar" id="teamLine"></div>
+    <h2 style="text-align:center;margin-top:8px" id="holeTitle">Hole 1 · Par 4</h2>
+    <div class="stepper">
+      <button class="ghost" onclick="bump(-1)">−</button>
+      <div class="big" id="strokes">4</div>
+      <button class="ghost" onclick="bump(1)">+</button>
+    </div>
+    <div class="namebar" id="relLine">Par</div>
+    <div id="otherCard"></div>
+    <div class="btns" style="justify-content:center;margin-top:14px">
+      <button id="saveBtn" onclick="saveScore()" style="min-width:60%">Save & next hole</button>
+    </div>
+    <div class="msg" id="saveMsg" style="text-align:center"></div>
+  </div>
+
+  <div class="card" id="cardGrid" style="display:none">
+    <h2 id="gridTitle" style="display:flex;justify-content:space-between;gap:10px">Scorecard</h2>
+    <div class="holes" id="holes"></div>
+    <div class="msg" id="doneMsg" style="color:var(--muted)"></div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
+let hole = null, strokes = 4;
+const $ = id => document.getElementById(id);
+const sel = $('team');
+
+sel.onchange = () => { myId = sel.value; localStorage.setItem('teamId', myId); hole = null; render(); };
+$('code').oninput = e => localStorage.setItem('teamCode', e.target.value);
+$('code').value = localStorage.getItem('teamCode') || '';
+
+const mode = () => (S && S.event.scoreMode) || 'self';
+const me = () => S && S.leaderboard.find(r => r.id === myId);
+// the team I keep score for
+const scoredTeam = () => S && S.leaderboard.find(r => r.scorer === myId);
+function allowedTabs() {
+  const m = mode(), t = [];
+  if (m !== 'marker') t.push('self');
+  if (m !== 'self' && scoredTeam()) t.push('marker');
+  return t;
+}
+// target team + which entry slot this phone writes to
+function target() {
+  return tab === 'marker' ? scoredTeam() : me();
+}
+function myEntry(t, h) {
+  const e = (t.entries || {})[String(h)] || {};
+  return e[tab];
+}
+function otherEntry(t, h) {
+  const e = (t.entries || {})[String(h)] || {};
+  return e[tab === 'self' ? 'marker' : 'self'];
+}
+function setTab(x) { tab = x; localStorage.setItem('tab', x); hole = null; render(); }
+
+function nextHole(t) {
+  let h = t.startHole || 1;
+  for (let i = 0; i < 18; i++) { if (!myEntry(t, h)) return h; h = h % 18 + 1; }
+  return null;
+}
+function setHole(h) {
+  const t = target(); hole = h;
+  strokes = (t && myEntry(t, h)) || S.event.pars[h - 1];
+  drawEntry(); drawGrid();
+}
+function bump(d) { strokes = Math.max(1, Math.min(15, strokes + d)); drawEntry(); }
+
+function drawEntry() {
+  const t = target();
+  if (!t || hole === null) { $('entry').style.display = 'none'; return; }
+  const par = S.event.pars[hole - 1];
+  $('entry').style.display = '';
+  $('holeTitle').textContent = `Hole ${hole} · Par ${par}`;
+  $('strokes').textContent = strokes;
+  const d = strokes - par;
+  const names = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' };
+  $('relLine').textContent = strokes === 1 ? 'Hole in one!' : names[d] || (d > 0 ? '+' + d : d);
+  $('relLine').className = 'namebar ' + parClass(d, 1);
+  $('teamLine').textContent = (tab === 'marker' ? 'Keeping score for ' : '') + t.name;
+  // in "both" mode, show when the other card disagrees on this hole
+  const o = otherEntry(t, hole), mine = myEntry(t, hole);
+  $('otherCard').innerHTML = mode() === 'both' && o && mine && o !== mine
+    ? `<div class="warn">The ${tab === 'self' ? 'scoring team' : 'team'} has <b>${o}</b> on this hole, you have <b>${mine}</b>. Fix it here or sort it out at the scorer's table.</div>` : '';
+}
+
+function drawGrid() {
+  const t = target();
+  if (!t) { $('cardGrid').style.display = 'none'; return; }
+  $('cardGrid').style.display = '';
+  $('gridTitle').innerHTML = '<span>' + (tab === 'marker' ? esc(t.name) + "'s card" : 'Our card') + '</span>' +
+    ` <span style="color:var(--text);white-space:nowrap"><span class="${parClass(t.toPar, t.thru)}">${toPar(t.toPar, t.thru)}</span> official</span>`;
+  const dis = new Set(t.disputes || []);
+  $('holes').innerHTML = S.event.pars.map((p, i) => {
+    const h = i + 1, s = myEntry(t, h);
+    return `<div class="hole-btn ${s ? 'done' : ''} ${dis.has(h) ? 'dispute' : ''} ${h === hole ? 'sel' : ''}" onclick="setHole(${h})">
+      ${h}<small>${s ? `<span class="${parClass(s - p, 1)}">${s}</span>${dis.has(h) ? ' ≠' : ''}` : 'par ' + p}</small></div>`;
+  }).join('');
+  const entered = S.event.pars.filter((_, i) => myEntry(t, i + 1)).length;
+  $('doneMsg').innerHTML = (entered === 18 ? '<b style="color:var(--green)">Card complete ✓</b> ' : '') +
+    (dis.size ? `<span style="color:var(--red)">${dis.size === 1 ? "1 hole doesn't" : dis.size + " holes don't"} match (≠).</span> ` : '') +
+    'Tap a hole to fix a score.';
+}
+
+async function saveScore() {
+  const btn = $('saveBtn'), msg = $('saveMsg'), t = target();
+  btn.disabled = true; msg.textContent = 'Saving…'; msg.className = 'msg';
+  try {
+    const r = await api.post('/api/score', { teamId: t.id, byTeamId: myId, hole, strokes, code: $('code').value });
+    msg.textContent = r.queued ? `No signal – ${strokes} on hole ${hole} is saved on this phone and will send automatically`
+                               : `Saved ${strokes} on hole ${hole} for ${t.name} ✓`;
+    msg.className = 'msg ok';
+    S = await api.state(); hole = null; render();
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
+  btn.disabled = false;
+}
+
+function render() {
+  const opts = '<option value="">— pick your team —</option>' +
+    S.teams.map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.flight ? ' (' + esc(t.flight) + ')' : ''}</option>`).join('');
+  if (sel.dataset.o !== opts) { sel.innerHTML = opts; sel.dataset.o = opts; }
+  if (!S.teams.find(t => t.id === myId)) myId = '';
+  sel.value = myId;
+  $('evName').textContent = S.event.name;
+  $('codeWrap').style.display = S.event.requireTeamCode ? '' : 'none';
+  $('pickMsg').textContent = S.teams.length ? '' : 'No teams yet – the organizer needs to add them.';
+  const m = me();
+  if (!m) { $('tabs').innerHTML = ''; $('modeNote').textContent = ''; $('entry').style.display = 'none'; $('cardGrid').style.display = 'none'; return; }
+
+  const tabs = allowedTabs();
+  if (!tabs.includes(tab)) tab = tabs[0] || 'self';
+  const st = scoredTeam();
+  $('tabs').innerHTML = tabs.length > 1 ? tabs.map(x =>
+    `<button class="${x === tab ? 'on' : ''}" onclick="setTab('${x}')">${x === 'self' ? 'Our score' : 'Scoring: ' + esc(st.name)}</button>`).join('') : '';
+  const notes = {
+    self: 'Enter your own team\'s score after each hole.',
+    marker: st ? `You keep score for <b>${esc(st.name)}</b>. ${m.scorerName ? esc(m.scorerName) + ' keeps yours.' : ''}`
+               : 'Another team keeps your score. Your team isn\'t assigned a team to score yet.',
+    both: `Enter your score, and ${st ? 'the score for <b>' + esc(st.name) + '</b>' : 'the team you\'re scoring'}. Holes where the two cards differ get flagged.`,
+  };
+  $('modeNote').innerHTML = notes[mode()];
+  if (!tabs.length) { $('entry').style.display = 'none'; $('cardGrid').style.display = 'none'; return; }
+
+  const t = target();
+  if (hole === null && t) { const nh = nextHole(t); if (nh) setHole(nh); else $('entry').style.display = 'none'; }
+  drawGrid(); drawEntry();
+}
+
+// Refresh in the background without wiping a score that's mid-entry.
+poll(s => { const editing = hole !== null && target(); S = s; if (!editing) render(); else drawGrid(); }, 4000);
+</script>
+</body>
+</html>

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><h1>Admin</h1><a href="index.html">Home</a></header>
+<div class="wrap">
+
+  <div class="card" id="login">
+    <h2>Sign in</h2>
+    <label>Admin PIN for this event</label>
+    <input id="pin" type="password" inputmode="numeric">
+    <div class="btns" style="margin-top:10px"><button onclick="signIn()">Open admin</button></div>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <div id="panel" style="display:none">
+    <div class="card">
+      <h2>Share</h2>
+      <div id="shareBox" style="color:var(--muted)"></div>
+    </div>
+
+    <div class="card">
+      <h2>Quick test</h2>
+      <p style="color:var(--muted);margin-top:0">Load a fake 10-team event, then play it out to watch the boards update.</p>
+      <div class="btns">
+        <button onclick="act('demo')">Load demo event</button>
+        <button class="ghost" onclick="act('simulate',{steps:1})">Play 1 hole</button>
+        <button class="ghost" onclick="act('simulate',{steps:3})">Play 3 holes</button>
+        <button class="ghost" id="autoBtn" onclick="toggleAuto()">Auto-play: off</button>
+        <button class="danger" onclick="if(confirm('Clear every score?')) act('clearscores')">Clear scores</button>
+        <button class="danger" onclick="if(confirm('Wipe the whole event, teams and sponsors?')) act('reset')">Reset all</button>
+      </div>
+      <div class="msg" id="quickMsg"></div>
+    </div>
+
+    <div class="card" id="disputeCard">
+      <h2>Scores to settle</h2>
+      <div id="disputes" style="color:var(--muted)">Nothing to settle.</div>
+    </div>
+
+    <div class="card">
+      <h2>Announcement</h2>
+      <div class="row"><input id="ann" placeholder="e.g. Lunch at the clubhouse after the round">
+      <button onclick="announce()" style="max-width:160px">Send to boards</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Event</h2>
+      <div class="row">
+        <div><label>Event name</label><input id="evName"></div>
+        <div><label>Format</label><select id="evFormat"><option>Scramble</option><option>Best Ball</option><option>Stroke Play</option></select></div>
+        <div><label>New admin PIN (leave blank to keep)</label><input id="evPin" inputmode="numeric"></div>
+      </div>
+      <label>Who keeps score</label>
+      <select id="evMode">
+        <option value="self">Each team enters its own score</option>
+        <option value="marker">Another team keeps each team's score</option>
+        <option value="both">Both enter, and they have to match</option>
+      </select>
+      <div class="row" style="margin-top:8px">
+        <label><input type="checkbox" id="evSkins">Skins game</label>
+        <label><input type="checkbox" id="evCarry">Carry over ties</label>
+        <div><label>$ per skin</label><input id="evSkinVal" type="number" min="0"></div>
+        <label><input type="checkbox" id="evCode">Require team codes to post scores</label>
+      </div>
+      <label>Pars, holes 1–18</label>
+      <div class="pars" id="pars"></div>
+    </div>
+
+    <div class="card">
+      <h2>Teams <small style="text-transform:none;letter-spacing:0">(start hole = shotgun start)</small></h2>
+      <table><thead><tr><th>Team</th><th>Players</th><th style="width:70px">Flight</th><th style="width:80px">Start</th><th style="width:90px">Code</th><th style="width:170px">Scored by</th><th style="width:40px"></th></tr></thead>
+      <tbody id="teams"></tbody></table>
+      <div class="btns" style="margin-top:10px"><button class="ghost" onclick="addTeam()">+ Add team</button>
+        <button class="ghost" onclick="autoPair()">Auto-pair scorers</button></div>
+      <div class="note" style="font-size:13px;color:var(--muted);margin-top:8px">Auto-pair: teams starting on the same hole score each other. Save after changing teams.</div>
+    </div>
+
+    <div class="card">
+      <h2>Sponsors</h2>
+      <div class="row"><div><label>Title sponsor (fills holes with no sponsor)</label><input id="tsName"></div>
+        <div><label>Tagline</label><input id="tsTag"></div></div>
+      <table style="margin-top:10px"><thead><tr><th style="width:40px">#</th><th>Hole sponsor</th><th>Tagline</th><th style="width:70px">Color</th></tr></thead>
+      <tbody id="spons"></tbody></table>
+    </div>
+
+    <div class="card" style="position:sticky;bottom:0">
+      <div class="btns"><button onclick="saveAll()">Save event</button>
+        <a class="btn ghost" href="all.html" target="_blank">Open all 18 boards</a></div>
+      <div class="msg" id="saveMsg"></div>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
+const $ = id => document.getElementById(id);
+
+async function signIn() {
+  PIN = $('pin').value || PIN;
+  try {
+    const r = await api.post('/api/admin/check', { pin: PIN });
+    sessionStorage.setItem('pin', PIN);
+    $('login').style.display = 'none'; $('panel').style.display = '';
+    fill(r.state); refreshDisputes();
+  } catch (e) { $('loginMsg').textContent = e.message; $('loginMsg').className = 'msg err'; }
+}
+
+async function act(action, extra) {
+  const m = $('quickMsg');
+  try {
+    const r = await api.post('/api/admin/' + action, { pin: PIN, ...(extra || {}) });
+    m.textContent = 'Done ✓'; m.className = 'msg ok'; fill(r.state);
+  } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+}
+
+function toggleAuto() {
+  if (auto) { clearInterval(auto); auto = null; }
+  else { auto = setInterval(() => act('simulate', { steps: 1 }), 5000); act('simulate', { steps: 1 }); }
+  $('autoBtn').textContent = 'Auto-play: ' + (auto ? 'on (1 hole / 5s)' : 'off');
+}
+
+async function announce() {
+  const text = $('ann').value.trim(); if (!text) return;
+  await act('announce', { text }); $('ann').value = '';
+}
+
+function fill(state) {
+  const base = location.href.replace(/[^/]*$/, '');
+  $('shareBox').innerHTML = `Event code <b style="color:var(--text);font-size:18px">${esc(EVENT)}</b><br>
+    Teams score at <a href="${eventLink('score.html')}">${esc(base + eventLink('score.html'))}</a><br>
+    <a href="${eventLink('index.html')}">Printable QR code and board links</a>`;
+  D = JSON.parse(JSON.stringify(state));
+  const e = D.event;
+  $('evName').value = e.name; $('evFormat').value = e.format || 'Scramble';
+  $('evSkins').checked = !!e.skins; $('evCarry').checked = !!e.carryover;
+  $('evSkinVal').value = e.skinValue || 0; $('evCode').checked = !!e.requireTeamCode;
+  $('evMode').value = e.scoreMode || 'self';
+  $('pars').innerHTML = e.pars.map((p, i) =>
+    `<div><small>${i + 1}</small><input data-par="${i}" type="number" min="3" max="6" value="${p}"></div>`).join('');
+  drawTeams();
+  $('tsName').value = (D.titleSponsor || {}).name || ''; $('tsTag').value = (D.titleSponsor || {}).tagline || '';
+  $('spons').innerHTML = Array.from({ length: 18 }, (_, i) => {
+    const s = D.sponsors[String(i + 1)] || {};
+    return `<tr><td>${i + 1}</td><td><input data-sn="${i + 1}" value="${esc(s.name || '')}"></td>
+      <td><input data-st="${i + 1}" value="${esc(s.tagline || '')}"></td>
+      <td><input data-sc="${i + 1}" type="color" value="${esc(s.color || '#2e7d32')}" style="padding:2px;height:36px"></td></tr>`;
+  }).join('');
+}
+
+function drawTeams() {
+  $('teams').innerHTML = D.teams.map((t, i) => `<tr>
+    <td><input data-i="${i}" data-k="name" value="${esc(t.name)}"></td>
+    <td><input data-i="${i}" data-k="players" value="${esc(t.players || '')}"></td>
+    <td><input data-i="${i}" data-k="flight" value="${esc(t.flight || '')}"></td>
+    <td><input data-i="${i}" data-k="startHole" type="number" min="1" max="18" value="${t.startHole || 1}"></td>
+    <td><input data-i="${i}" data-k="code" value="${esc(t.code || '')}"></td>
+    <td><select data-i="${i}" data-k="scorer"><option value="">—</option>${D.teams.map(o => o.id && o.id !== t.id
+      ? `<option value="${esc(o.id)}" ${o.id === t.scorer ? 'selected' : ''}>${esc(o.name)}</option>` : '').join('')}</select></td>
+    <td><button class="ghost" style="padding:6px 10px" onclick="readTeams();D.teams.splice(${i},1);drawTeams()">✕</button></td></tr>`).join('')
+    || '<tr><td colspan="6" style="color:var(--muted)">No teams yet.</td></tr>';
+}
+
+function readTeams() {
+  document.querySelectorAll('#teams input, #teams select').forEach(inp => { D.teams[+inp.dataset.i][inp.dataset.k] = inp.value; });
+}
+function addTeam() {
+  readTeams();
+  D.teams.push({ name: '', players: '', flight: '', startHole: (D.teams.length % 18) + 1, code: String(1000 + Math.floor(Math.random() * 9000)) });
+  drawTeams();
+}
+
+async function saveAll() {
+  readTeams();
+  const sponsors = {};
+  for (let h = 1; h <= 18; h++) {
+    const name = document.querySelector(`[data-sn="${h}"]`).value.trim();
+    if (name) sponsors[h] = { name, tagline: document.querySelector(`[data-st="${h}"]`).value,
+      color: document.querySelector(`[data-sc="${h}"]`).value };
+  }
+  const body = {
+    pin: PIN,
+    event: {
+      name: $('evName').value, format: $('evFormat').value, adminPin: $('evPin').value,
+      pars: [...document.querySelectorAll('[data-par]')].map(i => +i.value),
+      skins: $('evSkins').checked, carryover: $('evCarry').checked,
+      skinValue: +$('evSkinVal').value || 0, requireTeamCode: $('evCode').checked,
+      scoreMode: $('evMode').value,
+    },
+    teams: D.teams, sponsors,
+    titleSponsor: { name: $('tsName').value, tagline: $('tsTag').value },
+  };
+  const m = $('saveMsg');
+  try {
+    const r = await api.post('/api/admin/save', body);
+    if ($('evPin').value) { PIN = $('evPin').value; sessionStorage.setItem('pin', PIN); $('evPin').value = ''; }
+    m.textContent = 'Saved ✓ Boards will update within a few seconds.'; m.className = 'msg ok'; fill(r.state);
+  } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+}
+
+async function autoPair() {
+  if (!confirm('Save the event and auto-pair scorers?')) return;
+  await saveAll();
+  await act('autopair');
+}
+
+async function settle(teamId, hole, strokes) {
+  if (!strokes) { strokes = prompt('Official score for this hole?'); if (!strokes) return; }
+  await act('settle', { teamId, hole, strokes: +strokes });
+  refreshDisputes();
+}
+
+// Mismatched cards ("both" mode) show up here for the scorer's table.
+async function refreshDisputes() {
+  try {
+    const s = await api.state();
+    const items = [];
+    s.leaderboard.forEach(r => (r.disputes || []).forEach(h => {
+      const e = r.entries[String(h)] || {};
+      items.push(`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <b>${esc(r.name)}</b>, hole ${h} (par ${s.event.pars[h - 1]}): own card <b>${e.self}</b>, ${esc(r.scorerName || 'scorer')} has <b>${e.marker}</b>
+        <div class="btns" style="margin-top:6px">
+          <button class="ghost" onclick="settle('${esc(r.id)}',${h},${e.self})">Use ${e.self}</button>
+          <button class="ghost" onclick="settle('${esc(r.id)}',${h},${e.marker})">Use ${e.marker}</button>
+          <button class="ghost" onclick="settle('${esc(r.id)}',${h})">Other…</button></div></div>`);
+    }));
+    $('disputes').innerHTML = items.join('') || (s.event.scoreMode === 'both'
+      ? 'Nothing to settle. Holes where the two cards differ will show up here.'
+      : 'Only used when both teams enter scores.');
+    $('disputeCard').style.borderColor = items.length ? '#6b2626' : '';
+  } catch (e) {}
+}
+setInterval(() => { if ($('panel').style.display !== 'none') refreshDisputes(); }, 4000);
+
+$('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
+if (PIN) signIn();
+</script>
+</body>
+</html>

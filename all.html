@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All 18 boards</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 4px; }
+  iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; background: #0d1410; }
+</style>
+</head>
+<body>
+<div class="grid" id="g"></div>
+<script>
+// 18 small boards side by side, staggered so they don't all rotate at once.
+document.getElementById('g').innerHTML = Array.from({ length: 18 }, (_, i) =>
+  `<iframe src="board.html?hole=${i + 1}&rotate=${7 + (i % 4)}&e=${encodeURIComponent(new URLSearchParams(location.search).get('e') || localStorage.getItem('eventSlug') || '')}" loading="lazy"></iframe>`).join('');
+</script>
+</body>
+</html>

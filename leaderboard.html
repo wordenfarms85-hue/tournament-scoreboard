@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaderboard</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .lbfull td, .lbfull th { font-size: 15px; }
+  .lbfull td.p { font-weight: 800; font-size: 18px; }
+  .hs { display: grid; grid-template-columns: repeat(18, 1fr); gap: 2px; margin-top: 4px; }
+  .hs span { font-size: 11px; text-align: center; background: #0f1813; border-radius: 3px; padding: 2px 0; color: var(--muted); }
+  .hs span.under { color: var(--red); font-weight: 700; } .hs span.over { color: var(--blue); }
+  .hs span.even { color: var(--text); }
+  tr.team { cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="offline-banner">Can't reach the scoreboard – retrying…</div>
+<header class="top"><h1 id="evName">Leaderboard</h1><a href="score.html">Enter scores</a></header>
+<div class="wrap">
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <div><label>Flight</label><select id="flight"><option value="">All</option></select></div>
+    </div>
+    <table class="lbfull"><thead><tr><th>Pos</th><th>Team</th><th style="text-align:right">To par</th><th style="text-align:right">Thru</th><th style="text-align:right">Total</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+    <div class="msg" style="color:var(--muted)">Tap a team to see its scorecard.</div>
+  </div>
+  <div class="card"><h2>Skins</h2><div id="skins"></div></div>
+  <div class="card"><h2>Live feed</h2><div id="feed"></div></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+let S, open = new Set();
+const fsel = document.getElementById('flight');
+fsel.onchange = () => render();
+function toggle(id) { open.has(id) ? open.delete(id) : open.add(id); render(); }
+function render() {
+  document.getElementById('evName').textContent = S.event.name;
+  const flights = [...new Set(S.leaderboard.map(r => r.flight).filter(Boolean))].sort();
+  const o = '<option value="">All</option>' + flights.map(f => `<option>${esc(f)}</option>`).join('');
+  if (fsel.dataset.o !== o) { const v = fsel.value; fsel.innerHTML = o; fsel.dataset.o = o; fsel.value = v; }
+  const rows = fsel.value ? rank(S.leaderboard.filter(r => r.flight === fsel.value)) : S.leaderboard;
+  document.getElementById('rows').innerHTML = rows.map(r => `
+    <tr class="team" onclick="toggle('${esc(r.id)}')">
+      <td>${esc(r.posLabel)}</td>
+      <td><b>${esc(r.name)}</b>${r.flight ? ' <small style="color:var(--muted)">' + esc(r.flight) + '</small>' : ''}
+        ${open.has(r.id) ? '<div class="hs">' + S.event.pars.map((p, i) => { const s = r.holes[String(i + 1)];
+          return `<span class="${s ? parClass(s - p, 1) : ''}" title="Hole ${i + 1}">${s || '·'}</span>`; }).join('') + '</div>' : ''}</td>
+      <td class="p ${parClass(r.toPar, r.thru)}" style="text-align:right">${toPar(r.toPar, r.thru)}</td>
+      <td style="text-align:right">${r.thru === 18 ? 'F' : r.thru || '–'}</td>
+      <td style="text-align:right">${r.strokes || '–'}</td>
+    </tr>`).join('') || '<tr><td colspan="5">No teams yet.</td></tr>';
+  const won = S.skins.filter(x => x.status === 'won');
+  document.getElementById('skins').innerHTML = !S.event.skins ? 'Skins are off for this event.' :
+    won.length ? won.map(x => `Hole ${x.hole}: <b>${esc(x.team)}</b> (${x.score})${x.skins > 1 ? ' · ' + x.skins + ' skins' : ''}${x.value ? ' · $' + x.value : ''}`).join('<br>')
+    : 'No skins decided yet. A hole is decided once every team has posted it.';
+  document.getElementById('feed').innerHTML = S.feed.map(f =>
+    `<div style="padding:4px 0">${esc(f.text)} <small style="color:var(--muted)">${new Date(f.t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`).join('') || 'Nothing yet.';
+}
+poll(s => { S = s; render(); }, 3000);
+</script>
+</body>
+</html>

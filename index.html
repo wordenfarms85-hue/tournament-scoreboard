@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Tournament Scoring</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
+  #qr img, #qr svg { display: block; width: 220px; height: 220px; }
+  .qrwrap { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  .holes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  @media print {
+    body { background: #fff; color: #000; } header.top, .noprint { display: none !important; }
+    .card { border: 0; background: #fff; } #printSign { display: block !important; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><h1 id="evName">Live Tournament Scoring</h1><span id="code" style="color:var(--muted);font-size:13px"></span></header>
+<div class="wrap">
+
+  <div id="pick" style="display:none">
+    <div class="card">
+      <h2>Open an event</h2>
+      <label>Event code</label>
+      <input id="openCode" placeholder="e.g. cy72xt" autocapitalize="none">
+      <div class="btns" style="margin-top:10px"><button onclick="openEvent()">Open</button></div>
+    </div>
+    <div class="card">
+      <h2>Start a new event</h2>
+      <label>Event name</label><input id="newName" placeholder="Burlington Charity Scramble">
+      <label>Admin PIN (6+ digits recommended – you'll need it to run the event)</label>
+      <input id="newPin" inputmode="numeric">
+      <div class="btns" style="margin-top:10px"><button onclick="createEvent()">Create event</button></div>
+      <div class="msg" id="newMsg"></div>
+    </div>
+  </div>
+
+  <div id="have" style="display:none">
+    <div class="card links">
+      <h2>Players</h2>
+      <a href="score.html"><b>Enter scores</b> — open this on each team's phone</a>
+      <a href="leaderboard.html"><b>Leaderboard</b> — standings, skins and live feed (share it with family at home too)</a>
+    </div>
+    <div class="card">
+      <h2>Cart sign</h2>
+      <div class="qrwrap">
+        <div id="qr"></div>
+        <div>
+          <div style="font-size:20px;font-weight:800">Scan to enter your scores</div>
+          <div style="color:var(--muted);margin:6px 0 12px" id="scoreUrl"></div>
+          <button class="ghost noprint" onclick="window.print()">Print cart signs</button>
+        </div>
+      </div>
+    </div>
+    <div class="card links noprint">
+      <h2>Boards and TVs</h2>
+      <p style="color:var(--muted);margin-top:0">Open a hole's board on any TV, tablet or Pi with internet. Press F11 for full screen.</p>
+      <div id="boards" class="holes"></div>
+      <a href="all.html" style="margin-top:12px"><b>All 18 boards on one screen</b> — for testing</a>
+    </div>
+    <div class="card links noprint">
+      <h2>Organizer</h2>
+      <a href="admin.html"><b>Admin</b> — teams, sponsors, scoring rules, settling scores, demo</a>
+      <a href="#" onclick="switchEvent();return false"><b>Switch event</b></a>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+function openEvent() {
+  const c = $('openCode').value.trim().toLowerCase();
+  if (c) location.href = 'index.html?e=' + encodeURIComponent(c);
+}
+async function createEvent() {
+  const m = $('newMsg');
+  try {
+    const r = await rpc('create_event', { p_name: $('newName').value, p_pin: $('newPin').value });
+    sessionStorage.setItem('pin', $('newPin').value);
+    location.href = 'admin.html?e=' + r.slug;
+  } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
+}
+function switchEvent() { localStorage.removeItem('eventSlug'); location.href = 'index.html'; }
+
+if (!EVENT) {
+  $('pick').style.display = '';
+} else {
+  $('have').style.display = '';
+  $('code').textContent = 'Event code: ' + EVENT;
+  const scoreUrl = location.href.replace(/[^/]*$/, '') + 'score.html?e=' + encodeURIComponent(EVENT);
+  $('scoreUrl').textContent = scoreUrl;
+  try {
+    const q = qrcode(0, 'M'); q.addData(scoreUrl); q.make();
+    $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0 });
+  } catch (e) { $('qr').textContent = 'QR code needs internet to load'; }
+  $('boards').innerHTML = Array.from({ length: 18 }, (_, i) =>
+    `<a class="hole-btn" style="margin:0" href="${eventLink('board.html?hole=' + (i + 1))}">${i + 1}<small>board</small></a>`).join('');
+  api.state().then(s => { $('evName').textContent = s.event.name; })
+    .catch(e => { $('evName').textContent = e.message; });
+}
+</script>
+</body>
+</html>
