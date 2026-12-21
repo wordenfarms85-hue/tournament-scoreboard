@@ -7,7 +7,8 @@ async function courseRest(path) {
   if (!r.ok) throw new Error('Server error ' + r.status);
   return r.json();
 }
-async function listCourses() { return courseRest('courses?select=*&order=name'); }
+// Demo-only courses stay out of the list unless the event is already using one
+async function listCourses() { return courseRest('courses?select=*&demo=is.false&order=name'); }
 async function getCourse(id) {
   if (!id) return null;
   if (courseCache[id]) return courseCache[id];
@@ -34,6 +35,8 @@ function mountCoursePicker(el, opts) {
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   async function load() {
     try { courses = await listCourses(); } catch (err) { courses = []; }
+    const cur = opts.current || {};
+    if (cur.id && !courses.some(c => c.id === cur.id)) { try { const c = await getCourse(cur.id); if (c) courses.push(c); } catch (err) {} }
     draw();
   }
   function draw() {
