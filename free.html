@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Free casual round</title>
-<link rel="stylesheet" href="style.css?v=202612211439">
+<link rel="stylesheet" href="style.css?v=202612211532">
 <style>
   .teams4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   @media (max-width: 560px) { .teams4 { grid-template-columns: 1fr; } }
@@ -31,6 +31,7 @@
       <div><label>Course</label><select id="course"><option value="">Loading courses…</option></select></div>
       <div><label>Tee</label><select id="tee"><option value="">—</option></select></div>
     </div>
+    <div id="courseSearch" style="margin-top:8px"></div>
     <label>Teams (up to 4)</label>
     <div class="teams4">
       <input data-team placeholder="Team 1">
@@ -49,22 +50,26 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211439"></script>
-<script src="brand.js?v=202612211439"></script>
-<script src="courses.js?v=202612211439"></script>
-<script src="common.js?v=202612211439"></script>
+<script src="config.js?v=202612211532"></script>
+<script src="brand.js?v=202612211532"></script>
+<script src="courses.js?v=202612211532"></script>
+<script src="common.js?v=202612211532"></script>
 <script>
 const $ = id => document.getElementById(id);
 const escH = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let COURSES = [];
 
-(async () => {
+async function loadCourseList(pick) {
   try { COURSES = await listCourses(); } catch (e) { COURSES = []; }
+  if (pick && !COURSES.some(c => c.id === pick.id)) { try { const c = await getCourse(pick.id); if (c) COURSES.push(c); } catch (e) {} }
   $('course').innerHTML = '<option value="">Any course (standard par 72)</option>' +
     COURSES.map(c => `<option value="${c.id}">${escH(c.name)}${c.city ? ' – ' + escH(c.city) : ''}</option>`).join('');
-  if (COURSES.length === 1) { $('course').value = COURSES[0].id; }
+  if (pick) $('course').value = pick.id; else if (COURSES.length === 1) $('course').value = COURSES[0].id;
   drawTees();
-})();
+  if (pick && pick.tee) $('tee').value = pick.tee;
+}
+loadCourseList();
+mountCourseSearch($('courseSearch'), added => loadCourseList(added));
 $('course').onchange = drawTees;
 function drawTees() {
   const c = COURSES.find(x => x.id === $('course').value);
