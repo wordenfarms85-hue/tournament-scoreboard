@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hole Board</title>
-<link rel="stylesheet" href="style.css?v=202612211551">
+<link rel="stylesheet" href="style.css?v=202612211552">
 <style>
   /* Sunlight mode: black on white, heavier type, for tablets outdoors */
   body.board.sun { background: #fff; color: #000; }
@@ -52,10 +52,10 @@
   <div class="bd-spons" id="spons"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211551"></script>
-<script src="brand.js?v=202612211551"></script>
-<script src="courses.js?v=202612211551"></script>
-<script src="common.js?v=202612211551"></script>
+<script src="config.js?v=202612211552"></script>
+<script src="brand.js?v=202612211552"></script>
+<script src="courses.js?v=202612211552"></script>
+<script src="common.js?v=202612211552"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
@@ -170,7 +170,7 @@ function renderLB(sc) {
 function renderTees(sc) {
   const multi = holeList().length > 1;
   return `<div class="bd-title">Next on the tee</div><table class="lb"><tbody>${sc.rows.map(r => `<tr>
-    <td class="pos" style="width:22%">${esc(fmtTee(r.teeTime))}</td><td class="name">${esc(r.name)}</td>
+    <td class="pos" style="width:1%;white-space:nowrap;padding-right:2vw">${esc(fmtTee(r.teeTime))}</td><td class="name">${esc(r.name)}</td>
     <td class="thru">${multi ? 'No. ' + (+r.startHole || 1) : ''}</td></tr>`).join('')}</tbody></table>`;
 }
 function renderSkins() {
