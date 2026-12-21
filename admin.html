@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612211228">
+<link rel="stylesheet" href="style.css?v=202612211230">
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="index.html">Home</a></header>
@@ -139,9 +139,9 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211228"></script>
-<script src="courses.js?v=202612211228"></script>
-<script src="common.js?v=202612211228"></script>
+<script src="config.js?v=202612211230"></script>
+<script src="courses.js?v=202612211230"></script>
+<script src="common.js?v=202612211230"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -163,6 +163,9 @@ async function act(action, extra) {
     if (action === 'clearscores') await extras('mulligan_clear', {});
     if (action === 'reset') { await extras('mulligan_clear', { sales: true }); await extras('prizes', { prizes: {} }); await extras('mulligan_settings', { enabled: false, price: 10, maxPerTeam: 4 }); }
     if (action === 'demo') {
+      // keep the course the event was using (the demo resets par to a generic card)
+      const ref = (D && D.event && D.event.course) || {};
+      if (ref.id) await rpc('set_event_course', { p_slug: EVENT, p_pin: PIN, p_course: ref.id, p_tee: ref.tee || '' });
       await extras('mulligan_settings', { enabled: true, price: 10, maxPerTeam: 4 });
       const st = await api.state();
       for (const [i, t] of st.leaderboard.entries()) await extras('mulligan_sold', { teamId: t.id, bought: [4, 2, 3, 0, 4, 1, 2, 4, 3, 2][i % 10] });
