@@ -124,10 +124,11 @@
     $('holeTitle').textContent = `Hole ${w.holes[hole - 1]} · Par ${par}`;
     $('rows').innerHTML = ps.map(p => {
       const v = vals[p.pid], d = v - par, saved = p.strokes[hole - 1];
-      const st = strokesOn(p.hcp, w.rank[hole - 1]);
+      // strokes this player actually gets here: match play = the difference vs. the opponent, otherwise full handicap
+      const st = M.S.format === 'match' ? strokesOn(p.matchStrokes || 0, w.rank[hole - 1]) : strokesOn(p.hcp, w.rank[hole - 1]);
       return `<div class="prow">
         <div class="n">${p.tier} · ${esc(p.name)}${saved ? '<span class="dot" style="background:var(--green)" title="saved"></span>' : ''}
-          <small>${esc((M.playerById[p.pid] && M.teamById[M.playerById[p.pid].team_id] || {}).name || '')}${st ? ' · ' + '•'.repeat(st) + ' stroke' + (st > 1 ? 's' : '') : ''}</small></div>
+          <small>${esc((M.playerById[p.pid] && M.teamById[M.playerById[p.pid].team_id] || {}).name || '')}${st ? ` · <span style="color:var(--gold)">gets ${st} stroke${st > 1 ? 's' : ''}</span>` : ''}</small></div>
         <button class="ghost" onclick="bump('${p.pid}',-1)">−</button>
         <div class="v ${parClass(d)}">${v}</div>
         <button class="ghost" onclick="bump('${p.pid}',1)">+</button></div>`;

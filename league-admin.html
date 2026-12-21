@@ -22,6 +22,7 @@
   #qr { background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
   #qr svg { display: block; width: 150px; height: 150px; }
   .sm { padding: 7px 10px; font-size: 13px; }
+  @media (min-width: 700px) { .savebar { position: sticky; bottom: 0; z-index: 5; } }
 </style>
 </head>
 <body>
@@ -100,7 +101,7 @@
       </div>
     </div>
 
-    <div class="card" style="position:sticky;bottom:0;z-index:5">
+    <div class="card savebar">
       <div class="btns"><button onclick="saveAll()">Save settings & teams</button></div>
       <div class="msg" id="saveMsg"></div>
     </div>
