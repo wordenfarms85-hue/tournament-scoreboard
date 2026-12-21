@@ -98,7 +98,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
   const event = {
     name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
     skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
-    rounds, currentRound: cur,
+    rounds, currentRound: cur, plan: ev.plan || 'free',
     mulligans: ev.mulligans || { enabled: false }, prizes: ev.prizes || {},
   };
   const usedBy = {};
@@ -228,7 +228,7 @@ const api = {
     return { ok: true, state: {
       event: { name: e.name, format: e.format, pars: e.pars, skins: e.skins, carryover: e.carryover,
         skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode,
-        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {} },
+        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {}, plan: e.plan || 'free' },
       teams: g.teams || [], sponsors: e.sponsors || {}, titleSponsor: e.title_sponsor || {},
     } };
   },

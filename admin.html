@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612211302">
+<link rel="stylesheet" href="style.css?v=202612211347">
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="events.html">Home</a></header>
@@ -19,6 +19,7 @@
   </div>
 
   <div id="panel" style="display:none">
+    <div class="card" id="planCard" style="display:none"></div>
     <div class="card">
       <h2>Share</h2>
       <div id="shareBox" style="color:var(--muted)"></div>
@@ -26,9 +27,9 @@
 
     <div class="card">
       <h2>Quick test</h2>
-      <p style="color:var(--muted);margin-top:0">Load a fake 10-team, 2-day event (day 1 done, day 2 started), then play it out to watch the boards update.</p>
+      <p data-demo style="color:var(--muted);margin-top:0">Load a fake 10-team, 2-day event (day 1 done, day 2 started), then play it out to watch the boards update.</p>
       <div class="btns">
-        <button onclick="act('demo')">Load demo event</button>
+        <button data-demo onclick="act('demo')">Load demo event</button>
         <button class="ghost" onclick="act('simulate',{steps:1})">Play 1 hole</button>
         <button class="ghost" onclick="act('simulate',{steps:3})">Play 3 holes</button>
         <button class="ghost" id="autoBtn" onclick="toggleAuto()">Auto-play: off</button>
@@ -38,7 +39,7 @@
       <div class="msg" id="quickMsg"></div>
     </div>
 
-    <div class="card" id="roundCard">
+    <div class="card" id="roundCard" data-paid="Multi-day events">
       <h2>Rounds</h2>
       <div class="row">
         <div><label>Number of rounds (days)</label><input id="evRounds" type="number" min="1" max="7"></div>
@@ -49,7 +50,7 @@
       <div class="btns"><button id="nextRoundBtn" onclick="if(confirm('Start the next round? Phones and boards switch to it.')) act('nextround')">Start next round</button></div>
     </div>
 
-    <div class="card">
+    <div class="card" data-paid="Mulligan sales">
       <h2>Mulligans</h2>
       <div class="row">
         <label><input type="checkbox" id="mOn">Sell mulligans at this event</label>
@@ -64,7 +65,7 @@
       <div class="msg" id="mullMsg"></div>
     </div>
 
-    <div class="card">
+    <div class="card" data-paid="Hole prizes">
       <h2>Hole prizes</h2>
       <p style="color:var(--muted);font-size:13px;margin-top:0">Shows on that hole's board, on phones at that hole, and on the leaderboard.</p>
       <div id="prizeRows"></div>
@@ -98,7 +99,7 @@
         <div><label>Format</label><select id="evFormat"><option>Scramble</option><option>Best Ball</option><option>Stroke Play</option></select></div>
         <div><label>New admin PIN (leave blank to keep)</label><input id="evPin" inputmode="numeric"></div>
       </div>
-      <label>Who keeps score</label>
+      <label>Who keeps score <span id="modeNote" style="color:var(--muted);font-weight:400"></span></label>
       <select id="evMode">
         <option value="self">Each team enters its own score</option>
         <option value="marker">Another team keeps each team's score</option>
@@ -123,7 +124,7 @@
       <div class="note" style="font-size:13px;color:var(--muted);margin-top:8px">Auto-pair: teams starting on the same hole score each other. Save after changing teams.</div>
     </div>
 
-    <div class="card">
+    <div class="card" data-paid="Hole sponsors">
       <h2>Sponsors</h2>
       <div class="row"><div><label>Title sponsor (fills holes with no sponsor)</label><input id="tsName"></div>
         <div><label>Tagline</label><input id="tsTag"></div></div>
@@ -139,10 +140,10 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211302"></script>
-<script src="brand.js?v=202612211302"></script>
-<script src="courses.js?v=202612211302"></script>
-<script src="common.js?v=202612211302"></script>
+<script src="config.js?v=202612211347"></script>
+<script src="brand.js?v=202612211347"></script>
+<script src="courses.js?v=202612211347"></script>
+<script src="common.js?v=202612211347"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -162,7 +163,7 @@ async function act(action, extra) {
   try {
     const r = await api.post('/api/admin/' + action, { pin: PIN, ...(extra || {}) });
     if (action === 'clearscores') await extras('mulligan_clear', {});
-    if (action === 'reset') { await extras('mulligan_clear', { sales: true }); await extras('prizes', { prizes: {} }); await extras('mulligan_settings', { enabled: false, price: 10, maxPerTeam: 4 }); }
+    if (action === 'reset' && D && D.event.plan === 'pro') { await extras('mulligan_clear', { sales: true }); await extras('prizes', { prizes: {} }); await extras('mulligan_settings', { enabled: false, price: 10, maxPerTeam: 4 }); }
     if (action === 'demo') {
       // keep the course the event was using (the demo resets par to a generic card)
       const ref = (D && D.event && D.event.course) || {};
@@ -171,10 +172,10 @@ async function act(action, extra) {
       const st = await api.state();
       for (const [i, t] of st.leaderboard.entries()) await extras('mulligan_sold', { teamId: t.id, bought: [4, 2, 3, 0, 4, 1, 2, 4, 3, 2][i % 10] });
       await extras('prizes', { prizes: {
-        3: { type: 'ctp', prize: '$100', sponsor: 'Big Sky Tire', leader: 'Cody (Burlington Ag)', measure: `6' 2"` },
-        6: { type: 'ld', prize: 'Driver from Mulligan Outfitters', sponsor: 'Mulligan Outfitters', leader: 'Wade (Stratton Equity)', measure: '291 yds' },
-        8: { type: 'hio', prize: 'New truck from Burlington Motors', sponsor: 'Burlington Motors' },
-        13: { type: 'ctp', prize: '$100', sponsor: 'Main Street Diner' } } });
+        3: { type: 'ctp', prize: '$100', sponsor: 'Sample Tire', leader: 'Cody (Bogey Bandits)', measure: `6' 2"` },
+        6: { type: 'ld', prize: 'Driver from Mulligan Outfitters', sponsor: 'Mulligan Outfitters', leader: 'Wade (Sand Trap Saints)', measure: '291 yds' },
+        8: { type: 'hio', prize: 'New truck from Sample Auto', sponsor: 'Sample Auto' },
+        13: { type: 'ctp', prize: '$100', sponsor: 'Example Diner' } } });
     }
     refreshExtras(true);
     m.textContent = 'Done ✓'; m.className = 'msg ok'; fill(r.state);
@@ -215,6 +216,7 @@ function fill(state) {
   $('nextRoundBtn').disabled = (e.currentRound || 1) >= (e.rounds || 1);
   $('pars').innerHTML = e.pars.map((p, i) =>
     `<div><small>${i + 1}</small><input data-par="${i}" type="number" min="3" max="6" value="${p}"></div>`).join('');
+  applyPlan(e.plan);
   drawTeams();
   $('tsName').value = (D.titleSponsor || {}).name || ''; $('tsTag').value = (D.titleSponsor || {}).tagline || '';
   $('spons').innerHTML = Array.from({ length: 18 }, (_, i) => {
@@ -223,6 +225,28 @@ function fill(state) {
       <td><input data-st="${i + 1}" value="${esc(s.tagline || '')}"></td>
       <td><input data-sc="${i + 1}" type="color" value="${esc(s.color || '#2e7d32')}" style="padding:2px;height:36px"></td></tr>`;
   }).join('');
+}
+
+const FREE_TEAMS = 4;
+function applyPlan(plan) {
+  const free = plan !== 'pro';
+  const pc = $('planCard');
+  pc.style.display = free ? '' : 'none';
+  pc.innerHTML = free ? `<h2>Free event</h2>
+    <div style="color:var(--muted)">Free for casual rounds: up to ${FREE_TEAMS} teams, one day, phone scoring, live leaderboard and skins.
+    Hole boards, sponsors, mulligan sales, hole prizes, cross-scoring and multi-day events come with paid events.</div>
+    <div class="btns" style="margin-top:10px"><a class="btn" href="mailto:mulliganoutfittersco@gmail.com?subject=${encodeURIComponent('Upgrade Foretally event ' + EVENT)}">Upgrade this event</a>
+    <a class="btn ghost" href="index.html#pricing" target="_blank">See pricing</a></div>` : '';
+  document.querySelectorAll('[data-paid]').forEach(c => {
+    c.classList.toggle('locked', free);
+    c.querySelectorAll('input, select, button, textarea').forEach(x => { x.disabled = free; });
+    let tag = c.querySelector('.paidtag');
+    if (free && !tag) { tag = document.createElement('div'); tag.className = 'paidtag'; tag.textContent = c.dataset.paid + ' come with paid events'; c.insertBefore(tag, c.children[1]); }
+    if (!free && tag) tag.remove();
+  });
+  $('evMode').disabled = free; if (free) $('evMode').value = 'self';
+  $('modeNote').textContent = free ? '(cross-scoring is a paid feature)' : '';
+  document.querySelectorAll('[data-demo]').forEach(b => { b.style.display = free ? 'none' : ''; });
 }
 
 function drawTeams() {
@@ -243,6 +267,7 @@ function readTeams() {
 }
 function addTeam() {
   readTeams();
+  if (D.event.plan !== 'pro' && D.teams.length >= FREE_TEAMS) { $('saveMsg').textContent = `Free events are limited to ${FREE_TEAMS} teams. Upgrade for more.`; $('saveMsg').className = 'msg err'; return; }
   D.teams.push({ name: '', players: '', flight: '', startHole: (D.teams.length % 18) + 1, code: String(1000 + Math.floor(Math.random() * 9000)) });
   drawTeams();
 }
