@@ -24,6 +24,7 @@
     <select id="team"></select>
     <div id="codeWrap" style="display:none"><label>Your team code (from the starter)</label>
       <input id="code" inputmode="numeric" placeholder="4-digit code"></div>
+    <div id="roundWrap" style="display:none"><label>Round</label><select id="roundSel"></select></div>
     <div class="tabs" id="tabs"></div>
     <div class="note" id="modeNote"></div>
     <div class="msg" id="pickMsg"></div>
@@ -56,7 +57,7 @@
 <script src="common.js"></script>
 <script>
 let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
-let hole = null, strokes = 4;
+let hole = null, strokes = 4, rnd = null;
 const $ = id => document.getElementById(id);
 const sel = $('team');
 
@@ -78,12 +79,15 @@ function allowedTabs() {
 function target() {
   return tab === 'marker' ? scoredTeam() : me();
 }
+const curRound = () => rnd || (S ? S.event.currentRound : 1);
+$('roundSel').onchange = () => { rnd = +$('roundSel').value; hole = null; render(); };
+function entriesOf(t) { return (t.entriesByRound || {})[curRound()] || {}; }
 function myEntry(t, h) {
-  const e = (t.entries || {})[String(h)] || {};
+  const e = entriesOf(t)[String(h)] || {};
   return e[tab];
 }
 function otherEntry(t, h) {
-  const e = (t.entries || {})[String(h)] || {};
+  const e = entriesOf(t)[String(h)] || {};
   return e[tab === 'self' ? 'marker' : 'self'];
 }
 function setTab(x) { tab = x; localStorage.setItem('tab', x); hole = null; render(); }
@@ -105,7 +109,7 @@ function drawEntry() {
   if (!t || hole === null) { $('entry').style.display = 'none'; return; }
   const par = S.event.pars[hole - 1];
   $('entry').style.display = '';
-  $('holeTitle').textContent = `Hole ${hole} · Par ${par}`;
+  $('holeTitle').textContent = (S.event.rounds > 1 ? `Round ${curRound()} · ` : '') + `Hole ${hole} · Par ${par}`;
   $('strokes').textContent = strokes;
   const d = strokes - par;
   const names = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' };
@@ -123,8 +127,8 @@ function drawGrid() {
   if (!t) { $('cardGrid').style.display = 'none'; return; }
   $('cardGrid').style.display = '';
   $('gridTitle').innerHTML = '<span>' + (tab === 'marker' ? esc(t.name) + "'s card" : 'Our card') + '</span>' +
-    ` <span style="color:var(--text);white-space:nowrap"><span class="${parClass(t.toPar, t.thru)}">${toPar(t.toPar, t.thru)}</span> official</span>`;
-  const dis = new Set(t.disputes || []);
+    ` <span style="color:var(--text);white-space:nowrap"><span class="${parClass(t.toPar, t.totalHoles)}">${toPar(t.toPar, t.totalHoles)}</span> ${S.event.rounds > 1 ? 'total' : 'official'}</span>`;
+  const dis = new Set((t.disputesAll || []).filter(d => d.round === curRound()).map(d => d.hole));
   $('holes').innerHTML = S.event.pars.map((p, i) => {
     const h = i + 1, s = myEntry(t, h);
     return `<div class="hole-btn ${s ? 'done' : ''} ${dis.has(h) ? 'dispute' : ''} ${h === hole ? 'sel' : ''}" onclick="setHole(${h})">
@@ -140,7 +144,7 @@ async function saveScore() {
   const btn = $('saveBtn'), msg = $('saveMsg'), t = target();
   btn.disabled = true; msg.textContent = 'Saving…'; msg.className = 'msg';
   try {
-    const r = await api.post('/api/score', { teamId: t.id, byTeamId: myId, hole, strokes, code: $('code').value });
+    const r = await api.post('/api/score', { teamId: t.id, byTeamId: myId, hole, strokes, code: $('code').value, round: curRound() });
     msg.textContent = r.queued ? `No signal – ${strokes} on hole ${hole} is saved on this phone and will send automatically`
                                : `Saved ${strokes} on hole ${hole} for ${t.name} ✓`;
     msg.className = 'msg ok';
@@ -156,6 +160,11 @@ function render() {
   if (!S.teams.find(t => t.id === myId)) myId = '';
   sel.value = myId;
   $('evName').textContent = S.event.name;
+  if (rnd && rnd > S.event.currentRound) rnd = null;
+  $('roundWrap').style.display = S.event.rounds > 1 ? '' : 'none';
+  const ro = Array.from({ length: S.event.currentRound }, (_, i) => i + 1).map(r =>
+    `<option value="${r}" ${r === curRound() ? 'selected' : ''}>Round ${r}${r === S.event.currentRound ? ' (today)' : ''}</option>`).join('');
+  if ($('roundSel').dataset.o !== ro) { $('roundSel').innerHTML = ro; $('roundSel').dataset.o = ro; }
   $('codeWrap').style.display = S.event.requireTeamCode ? '' : 'none';
   $('pickMsg').textContent = S.teams.length ? '' : 'No teams yet – the organizer needs to add them.';
   const m = me();
@@ -181,7 +190,13 @@ function render() {
 }
 
 // Refresh in the background without wiping a score that's mid-entry.
-poll(s => { const editing = hole !== null && target(); S = s; if (!editing) render(); else drawGrid(); }, 4000);
+let seenRound = null;
+poll(s => {
+  const editing = hole !== null && target();
+  const newRound = seenRound !== null && s.event.currentRound !== seenRound && !rnd;
+  seenRound = s.event.currentRound; S = s;
+  if (newRound) { hole = null; render(); } else if (!editing) render(); else drawGrid();
+}, 4000);
 </script>
 </body>
 </html>

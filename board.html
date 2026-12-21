@@ -118,13 +118,13 @@ function buildScreens(s) {
 function renderLB(sc) {
   if (!sc.rows.length) return '<div class="empty">Waiting for teams…</div>';
   const start = sc.page * ROWS;
-  return `<div class="bd-title"><span>${esc(sc.title)}${sc.page ? ' (cont.)' : ''}</span>${dots()}</div>
+  return `<div class="bd-title"><span>${esc(sc.title)}${S.event.rounds > 1 ? ' · total' : ''}${sc.page ? ' (cont.)' : ''}</span>${dots()}</div>
   <table class="lb">${sc.rows.map((r, i) => `
     <tr class="${r.pos === 1 ? 'lead' : ''}">
       <td class="pos">${esc(r.posLabel)}</td>
       <td class="name">${esc(r.name)}</td>
-      <td class="par ${parClass(r.toPar, r.thru)}">${toPar(r.toPar, r.thru)}</td>
-      <td class="thru">${r.thru === 18 ? 'F' : r.thru ? 'thru ' + r.thru : '–'}</td>
+      <td class="par ${parClass(r.toPar, r.totalHoles)}">${toPar(r.toPar, r.totalHoles)}</td>
+      <td class="thru">${r.thru === 18 ? 'F' : r.thru ? 'thru ' + r.thru : r.totalHoles ? 'R' + S.event.currentRound + ' –' : '–'}</td>
     </tr>`).join('')}</table>`;
 }
 
@@ -132,7 +132,7 @@ function renderSkins() {
   const sk = S.skins;
   const won = sk.filter(x => x.status === 'won');
   const total = won.reduce((a, x) => a + (x.value || 0), 0);
-  return `<div class="bd-title"><span>Skins${total ? ' · $' + total.toLocaleString() + ' won' : ''}</span>${dots()}</div>
+  return `<div class="bd-title"><span>${S.event.rounds > 1 ? 'Round ' + S.event.currentRound + ' skins' : 'Skins'}${total ? ' · $' + total.toLocaleString() + ' won' : ''}</span>${dots()}</div>
   <div class="skins-grid">${sk.map(x => `
     <div class="skin ${x.status}">
       <div class="h">#${x.hole}${x.hole === HOLE ? ' ◀' : ''}</div>
@@ -174,7 +174,7 @@ function renderStatic(s) {
   document.getElementById('parNum').textContent = s.event.pars[HOLE - 1];
   document.getElementById('evName').textContent = s.event.name;
   const started = s.leaderboard.filter(r => r.thru > 0).length;
-  document.getElementById('evSub').textContent =
+  document.getElementById('evSub').textContent = (s.event.rounds > 1 ? `Round ${s.event.currentRound} of ${s.event.rounds} · ` : '') +
     `${s.event.format} · ${s.leaderboard.length} teams · ${started} on course`;
   const feed = s.feed.length ? s.feed : [{ text: 'Live scoring – enter scores on your phone', kind: 'info' }];
   const t = document.getElementById('ticker');

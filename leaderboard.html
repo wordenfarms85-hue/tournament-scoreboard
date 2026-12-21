@@ -23,11 +23,11 @@
     <div class="row" style="margin-bottom:8px">
       <div><label>Flight</label><select id="flight"><option value="">All</option></select></div>
     </div>
-    <table class="lbfull"><thead><tr><th>Pos</th><th>Team</th><th style="text-align:right">To par</th><th style="text-align:right">Thru</th><th style="text-align:right">Total</th></tr></thead>
+    <table class="lbfull"><thead id="lbHead"></thead>
     <tbody id="rows"></tbody></table>
-    <div class="msg" style="color:var(--muted)">Tap a team to see its scorecard.</div>
+    <div class="msg" style="color:var(--muted)">Tap a team to see today's scorecard.</div>
   </div>
-  <div class="card"><h2>Skins</h2><div id="skins"></div></div>
+  <div class="card"><h2 id="skinsTitle">Skins</h2><div id="skins"></div></div>
   <div class="card"><h2>Live feed</h2><div id="feed"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -39,21 +39,27 @@ const fsel = document.getElementById('flight');
 fsel.onchange = () => render();
 function toggle(id) { open.has(id) ? open.delete(id) : open.add(id); render(); }
 function render() {
-  document.getElementById('evName').textContent = S.event.name;
+  document.getElementById('evName').textContent = S.event.name + (S.event.rounds > 1 ? ` · Round ${S.event.currentRound} of ${S.event.rounds}` : '');
   const flights = [...new Set(S.leaderboard.map(r => r.flight).filter(Boolean))].sort();
   const o = '<option value="">All</option>' + flights.map(f => `<option>${esc(f)}</option>`).join('');
   if (fsel.dataset.o !== o) { const v = fsel.value; fsel.innerHTML = o; fsel.dataset.o = o; fsel.value = v; }
   const rows = fsel.value ? rank(S.leaderboard.filter(r => r.flight === fsel.value)) : S.leaderboard;
+  const R = S.event.rounds, cur = S.event.currentRound;
+  const rcols = R > 1 ? Array.from({ length: R }, (_, i) => i + 1) : [];
+  document.getElementById('lbHead').innerHTML = `<tr><th>Pos</th><th>Team</th>${rcols.map(r => `<th style="text-align:right">R${r}</th>`).join('')}
+    <th style="text-align:right">${R > 1 ? 'Total' : 'To par'}</th><th style="text-align:right">Thru</th><th style="text-align:right">Strokes</th></tr>`;
   document.getElementById('rows').innerHTML = rows.map(r => `
     <tr class="team" onclick="toggle('${esc(r.id)}')">
       <td>${esc(r.posLabel)}</td>
       <td><b>${esc(r.name)}</b>${r.flight ? ' <small style="color:var(--muted)">' + esc(r.flight) + '</small>' : ''}
         ${open.has(r.id) ? '<div class="hs">' + S.event.pars.map((p, i) => { const s = r.holes[String(i + 1)];
           return `<span class="${s ? parClass(s - p, 1) : ''}" title="Hole ${i + 1}">${s || '·'}</span>`; }).join('') + '</div>' : ''}</td>
-      <td class="p ${parClass(r.toPar, r.thru)}" style="text-align:right">${toPar(r.toPar, r.thru)}</td>
+      ${rcols.map(n => { const x = r.rounds[n - 1]; return `<td style="text-align:right" class="${parClass(x.toPar, x.thru)}">${n > cur ? '' : toPar(x.toPar, x.thru)}</td>`; }).join('')}
+      <td class="p ${parClass(r.toPar, r.totalHoles)}" style="text-align:right">${toPar(r.toPar, r.totalHoles)}</td>
       <td style="text-align:right">${r.thru === 18 ? 'F' : r.thru || '–'}</td>
       <td style="text-align:right">${r.strokes || '–'}</td>
-    </tr>`).join('') || '<tr><td colspan="5">No teams yet.</td></tr>';
+    </tr>`).join('') || '<tr><td colspan="8">No teams yet.</td></tr>';
+  document.getElementById('skinsTitle').textContent = S.event.rounds > 1 ? `Round ${S.event.currentRound} skins` : 'Skins';
   const won = S.skins.filter(x => x.status === 'won');
   document.getElementById('skins').innerHTML = !S.event.skins ? 'Skins are off for this event.' :
     won.length ? won.map(x => `Hole ${x.hole}: <b>${esc(x.team)}</b> (${x.score})${x.skins > 1 ? ' · ' + x.skins + ' skins' : ''}${x.value ? ' · $' + x.value : ''}`).join('<br>')

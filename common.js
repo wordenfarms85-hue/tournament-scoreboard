@@ -94,47 +94,62 @@ function officialOf(e, mode) {
 }
 function compute(ev, teams, entries, feed) {
   const mode = ev.score_mode, pars = ev.pars;
+  const rounds = ev.rounds || 1, cur = ev.current_round || 1;
   const event = {
     name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
     skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
+    rounds, currentRound: cur,
   };
-  // entries, plus anything still waiting on this phone
+  // byTeam[team][round][hole][role], plus anything still waiting on this phone
   const byTeam = {};
-  for (const x of entries) ((byTeam[x.team_id] ||= {})[x.hole] ||= {})[x.role] = x.strokes;
+  const slot = (t, r, h) => (((byTeam[t] ||= {})[r] ||= {})[h] ||= {});
+  for (const x of entries) slot(x.team_id, x.round || 1, x.hole)[x.role] = x.strokes;
   for (const q of queue()) {
     if (q.event !== EVENT) continue;
     const a = q.args, role = a.p_by === a.p_team ? 'self' : 'marker';
-    const slot = ((byTeam[a.p_team] ||= {})[a.p_hole] ||= {});
-    if (a.p_strokes) slot[role] = a.p_strokes; else delete slot[role];
+    const sl = slot(a.p_team, a.p_round || cur, a.p_hole);
+    if (a.p_strokes) sl[role] = a.p_strokes; else delete sl[role];
   }
   teams.sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
   const names = Object.fromEntries(teams.map(t => [t.id, t.name]));
   const rows = teams.map(t => {
-    const ent = {}, holes = {}, disputes = [], pending = [];
-    for (const [h, e] of Object.entries(byTeam[t.id] || {})) {
-      if (!Object.keys(e).length) continue;
-      ent[h] = e;
-      const off = officialOf(e, mode);
-      if (off) holes[h] = off;
-      if (mode === 'both' && !e.admin) {
-        if (e.self && e.marker && e.self !== e.marker) disputes.push(+h);
-        else if ((e.self || e.marker) && !(e.self && e.marker)) pending.push(+h);
+    const perRound = [], entriesByRound = {}, disputesAll = [];
+    let disputes = [], pending = [];
+    for (let r = 1; r <= rounds; r++) {
+      const ent = {}, holes = {}, dis = [], pen = [];
+      for (const [h, e] of Object.entries((byTeam[t.id] || {})[r] || {})) {
+        if (!Object.keys(e).length) continue;
+        ent[h] = e;
+        const off = officialOf(e, mode);
+        if (off) holes[h] = off;
+        if (mode === 'both' && !e.admin) {
+          if (e.self && e.marker && e.self !== e.marker) { dis.push(+h); disputesAll.push({ round: r, hole: +h, self: e.self, marker: e.marker }); }
+          else if ((e.self || e.marker) && !(e.self && e.marker)) pen.push(+h);
+        }
       }
+      const played = Object.entries(holes);
+      const strokes = played.reduce((a, [, s]) => a + s, 0);
+      const parPlayed = played.reduce((a, [h]) => a + pars[h - 1], 0);
+      perRound.push({ round: r, holes, thru: played.length, strokes, toPar: strokes - parPlayed });
+      entriesByRound[r] = ent;
+      if (r === cur) { disputes = dis.sort((a, b) => a - b); pending = pen.sort((a, b) => a - b); }
     }
-    const played = Object.entries(holes);
-    const strokes = played.reduce((a, [, s]) => a + s, 0);
-    const parPlayed = played.reduce((a, [h]) => a + pars[h - 1], 0);
+    const now = perRound[cur - 1];
+    const totalHoles = perRound.reduce((a, x) => a + x.thru, 0);
     return {
       id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole,
-      scorer: t.scorer, scorerName: names[t.scorer] || null, entries: ent,
-      disputes: disputes.sort((a, b) => a - b), pending: pending.sort((a, b) => a - b),
-      thru: played.length, strokes, toPar: strokes - parPlayed, holes,
+      scorer: t.scorer, scorerName: names[t.scorer] || null,
+      entries: entriesByRound[cur] || {}, entriesByRound, disputes, pending, disputesAll, rounds: perRound,
+      // "thru" and "holes" describe today's round; strokes and to-par are the running total
+      thru: now.thru, holes: now.holes, today: now.toPar, totalHoles,
+      strokes: perRound.reduce((a, x) => a + x.strokes, 0), toPar: perRound.reduce((a, x) => a + x.toPar, 0),
     };
   });
-  rows.sort((a, b) => (a.thru === 0) - (b.thru === 0) || a.toPar - b.toPar || b.thru - a.thru ||
+  rows.sort((a, b) => (a.totalHoles === 0) - (b.totalHoles === 0) || a.toPar - b.toPar || b.totalHoles - a.totalHoles ||
     a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-  const leaderboard = rank(rows);
+  const leaderboard = rank(rows.map(r => ({ ...r, thru: r.thru, _played: r.totalHoles })));
 
+  // skins are per round: today's round
   const skins = []; let carry = 0; const n = rows.length;
   for (let h = 1; h <= 18; h++) {
     const posted = rows.filter(r => r.holes[h]).map(r => [r.name, r.holes[h]]);
@@ -166,7 +181,7 @@ const api = {
     const ev = evs[0]; EVENT_ID = ev.id;
     const [teams, entries, feed] = await Promise.all([
       rest('teams?event_id=eq.' + ev.id + '&select=*'),
-      rest('entries?event_id=eq.' + ev.id + '&select=team_id,hole,role,strokes'),
+      rest('entries?event_id=eq.' + ev.id + '&select=team_id,round,hole,role,strokes'),
       rest('feed?event_id=eq.' + ev.id + '&select=t,text,kind&order=id.desc&limit=15'),
     ]);
     const s = compute(ev, teams, entries, feed);
@@ -179,7 +194,7 @@ const api = {
     body = body || {};
     if (path === '/api/score') {
       const args = { p_slug: EVENT, p_team: body.teamId, p_by: body.byTeamId || body.teamId,
-        p_hole: body.hole, p_strokes: body.strokes || 0, p_code: body.code || '' };
+        p_hole: body.hole, p_strokes: body.strokes || 0, p_code: body.code || '', p_round: body.round || null };
       try {
         await flushQueue();
         if (queue().length) throw new NetworkError('queued behind others');
@@ -205,7 +220,8 @@ const api = {
     const e = g.event;
     return { ok: true, state: {
       event: { name: e.name, format: e.format, pars: e.pars, skins: e.skins, carryover: e.carryover,
-        skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode },
+        skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode,
+        rounds: e.rounds || 1, currentRound: e.current_round || 1 },
       teams: g.teams || [], sponsors: e.sponsors || {}, titleSponsor: e.title_sponsor || {},
     } };
   },
@@ -263,9 +279,10 @@ function rank(rows) {
   const out = rows.map(r => ({ ...r }));
   let pos = 0, prev = null;
   out.forEach((r, i) => {
-    const key = r.thru ? r.toPar : null;
+    const played = r._played ?? r.thru;
+    const key = played ? r.toPar : null;
     if (key !== prev) { pos = i + 1; prev = key; }
-    r.pos = r.thru ? pos : null;
+    r.pos = played ? pos : null;
   });
   const n = {};
   out.forEach(r => { if (r.pos) n[r.pos] = (n[r.pos] || 0) + 1; });

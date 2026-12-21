@@ -26,7 +26,7 @@
 
     <div class="card">
       <h2>Quick test</h2>
-      <p style="color:var(--muted);margin-top:0">Load a fake 10-team event, then play it out to watch the boards update.</p>
+      <p style="color:var(--muted);margin-top:0">Load a fake 10-team, 2-day event (day 1 done, day 2 started), then play it out to watch the boards update.</p>
       <div class="btns">
         <button onclick="act('demo')">Load demo event</button>
         <button class="ghost" onclick="act('simulate',{steps:1})">Play 1 hole</button>
@@ -36,6 +36,17 @@
         <button class="danger" onclick="if(confirm('Wipe the whole event, teams and sponsors?')) act('reset')">Reset all</button>
       </div>
       <div class="msg" id="quickMsg"></div>
+    </div>
+
+    <div class="card" id="roundCard">
+      <h2>Rounds</h2>
+      <div class="row">
+        <div><label>Number of rounds (days)</label><input id="evRounds" type="number" min="1" max="7"></div>
+        <div><label>Current round</label><div id="curRound" style="font-size:22px;font-weight:800;padding:6px 0"></div></div>
+      </div>
+      <p style="color:var(--muted);font-size:13px">Phones and boards follow the current round. Start the next round on the morning of each new day.
+        Teams can still fix earlier rounds from their phone.</p>
+      <div class="btns"><button id="nextRoundBtn" onclick="if(confirm('Start the next round? Phones and boards switch to it.')) act('nextround')">Start next round</button></div>
     </div>
 
     <div class="card" id="disputeCard">
@@ -143,6 +154,9 @@ function fill(state) {
   $('evSkins').checked = !!e.skins; $('evCarry').checked = !!e.carryover;
   $('evSkinVal').value = e.skinValue || 0; $('evCode').checked = !!e.requireTeamCode;
   $('evMode').value = e.scoreMode || 'self';
+  $('evRounds').value = e.rounds || 1;
+  $('curRound').textContent = `Round ${e.currentRound || 1} of ${e.rounds || 1}`;
+  $('nextRoundBtn').disabled = (e.currentRound || 1) >= (e.rounds || 1);
   $('pars').innerHTML = e.pars.map((p, i) =>
     `<div><small>${i + 1}</small><input data-par="${i}" type="number" min="3" max="6" value="${p}"></div>`).join('');
   drawTeams();
@@ -193,6 +207,7 @@ async function saveAll() {
       skins: $('evSkins').checked, carryover: $('evCarry').checked,
       skinValue: +$('evSkinVal').value || 0, requireTeamCode: $('evCode').checked,
       scoreMode: $('evMode').value,
+      rounds: +$('evRounds').value || 1, currentRound: D.event.currentRound || 1,
     },
     teams: D.teams, sponsors,
     titleSponsor: { name: $('tsName').value, tagline: $('tsTag').value },
@@ -211,9 +226,9 @@ async function autoPair() {
   await act('autopair');
 }
 
-async function settle(teamId, hole, strokes) {
+async function settle(teamId, hole, strokes, round) {
   if (!strokes) { strokes = prompt('Official score for this hole?'); if (!strokes) return; }
-  await act('settle', { teamId, hole, strokes: +strokes });
+  await act('settle', { teamId, hole, strokes: +strokes, round });
   refreshDisputes();
 }
 
@@ -222,14 +237,14 @@ async function refreshDisputes() {
   try {
     const s = await api.state();
     const items = [];
-    s.leaderboard.forEach(r => (r.disputes || []).forEach(h => {
-      const e = r.entries[String(h)] || {};
+    s.leaderboard.forEach(r => (r.disputesAll || []).forEach(d => {
+      const h = d.hole, rd = s.event.rounds > 1 ? `round ${d.round}, ` : '';
       items.push(`<div style="padding:8px 0;border-bottom:1px solid var(--line)">
-        <b>${esc(r.name)}</b>, hole ${h} (par ${s.event.pars[h - 1]}): own card <b>${e.self}</b>, ${esc(r.scorerName || 'scorer')} has <b>${e.marker}</b>
+        <b>${esc(r.name)}</b>, ${rd}hole ${h} (par ${s.event.pars[h - 1]}): own card <b>${d.self}</b>, ${esc(r.scorerName || 'scorer')} has <b>${d.marker}</b>
         <div class="btns" style="margin-top:6px">
-          <button class="ghost" onclick="settle('${esc(r.id)}',${h},${e.self})">Use ${e.self}</button>
-          <button class="ghost" onclick="settle('${esc(r.id)}',${h},${e.marker})">Use ${e.marker}</button>
-          <button class="ghost" onclick="settle('${esc(r.id)}',${h})">Other…</button></div></div>`);
+          <button class="ghost" onclick="settle('${esc(r.id)}',${h},${d.self},${d.round})">Use ${d.self}</button>
+          <button class="ghost" onclick="settle('${esc(r.id)}',${h},${d.marker},${d.round})">Use ${d.marker}</button>
+          <button class="ghost" onclick="settle('${esc(r.id)}',${h},0,${d.round})">Other…</button></div></div>`);
     }));
     $('disputes').innerHTML = items.join('') || (s.event.scoreMode === 'both'
       ? 'Nothing to settle. Holes where the two cards differ will show up here.'
