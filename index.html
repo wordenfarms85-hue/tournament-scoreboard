@@ -3,114 +3,228 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live Tournament Scoring</title>
-<link rel="stylesheet" href="style.css?v=202612211247">
+<title>Foretally – Live golf scoring and hole boards</title>
+<meta name="description" content="Live scoring for golf scrambles and weekly leagues. Teams score on their phones, boards at every hole show the leaderboard and sponsors. By Mulligan Outfitters, Burlington, Colorado.">
+<meta property="og:title" content="Foretally – Live golf scoring">
+<meta property="og:description" content="A live leaderboard on every tee box. Phone scoring, hole boards, sponsors, mulligans, hole prizes and weekly leagues.">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" href="assets/mark.svg">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<script>
+// Old links like ?e=CODE or ?l=CODE go straight to the app
+(function(){var q=new URLSearchParams(location.search);
+ if(q.get('e')) location.replace('events.html'+location.search);
+ else if(q.get('l')) location.replace('league.html'+location.search);})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
-  #qr img, #qr svg { display: block; width: 220px; height: 220px; }
-  .qrwrap { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
-  .holes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-  @media print {
-    body { background: #fff; color: #000; } header.top, .noprint { display: none !important; }
-    .card { border: 0; background: #fff; } #printSign { display: block !important; text-align: center; }
-  }
+body{margin:0} html{scroll-behavior:smooth}
+a{color:#1f4d36}a:hover{color:#0e1d15}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.g3{grid-template-columns:1fr}}
+@media (max-width:700px){
+ .hero-h{font-size:40px!important}
+ .sec-h{font-size:32px!important}
+ header nav a:not(:last-child){display:none}
+ section{padding-top:56px!important;padding-bottom:56px!important}
+}
 </style>
 </head>
 <body>
-<header class="top"><h1 id="evName">Tournament scoring</h1><span id="code" style="color:var(--muted);font-size:13px"></span></header>
-<div class="wrap">
+<div style="font-family: Inter, system-ui, sans-serif; color: #0e1d15; background: #f3ead7">
 
-  <div id="pick" style="display:none">
-    <div class="card">
-      <h2>Open an event</h2>
-      <label>Event code</label>
-      <input id="openCode" placeholder="e.g. cy72xt" autocapitalize="none">
-      <div class="btns" style="margin-top:10px"><button onclick="openEvent()">Open</button></div>
-    </div>
-    <div class="card links">
-      <a href="league.html"><b>Weekly league</b> — 4-player teams, A/B/C/D matchups, handicaps and season standings</a>
-    </div>
-    <div class="card">
-      <h2>Start a new event</h2>
-      <label>Event name</label><input id="newName" placeholder="Burlington Charity Scramble">
-      <label>Admin PIN (6+ digits recommended – you'll need it to run the event)</label>
-      <input id="newPin" inputmode="numeric">
-      <div class="btns" style="margin-top:10px"><button onclick="createEvent()">Create event</button></div>
-      <div class="msg" id="newMsg"></div>
-    </div>
-  </div>
-
-  <div id="have" style="display:none">
-    <div class="card links">
-      <h2>Players</h2>
-      <a href="score.html"><b>Enter scores</b> — open this on each team's phone</a>
-      <a href="leaderboard.html"><b>Leaderboard</b> — standings, skins and live feed (share it with family at home too)</a>
-    </div>
-    <div class="card">
-      <h2>Cart sign</h2>
-      <div class="qrwrap">
-        <div id="qr"></div>
-        <div>
-          <img src="assets/mark.svg" alt="" style="width:56px;height:56px;background:#1f4d36;border-radius:12px;padding:6px;box-sizing:border-box">
-          <div style="font-family:Georgia,serif;font-size:26px;font-weight:700">Foretally</div>
-          <div style="font-size:20px;font-weight:800">Scan to enter your scores</div>
-          <div style="font-size:13px;color:var(--muted)">Live scoring by Mulligan Outfitters</div>
-          <div style="color:var(--muted);margin:6px 0 12px" id="scoreUrl"></div>
-          <button class="ghost noprint" onclick="window.print()">Print cart signs</button>
-        </div>
-      </div>
-    </div>
-    <div class="card links noprint">
-      <h2>Boards and TVs</h2>
-      <p style="color:var(--muted);margin-top:0">Open a hole's board on any TV, tablet or Pi with internet. Press F11 for full screen.</p>
-      <div id="boards" class="holes"></div>
-      <a href="all.html" style="margin-top:12px"><b>All 18 boards on one screen</b> — for testing</a>
-    </div>
-    <div class="card links noprint">
-      <h2>Organizer</h2>
-      <a href="admin.html"><b>Admin</b> — teams, sponsors, scoring rules, settling scores, demo</a>
-      <a href="#" onclick="switchEvent();return false"><b>Switch event</b></a>
-      <a href="league.html"><b>Weekly league</b> — season standings and handicaps</a>
-    </div>
-  </div>
+<header style="background: #1f4d36; color: #f3ead7">
+<div style="max-width: 1200px; margin: 0 auto; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+<a href="#top" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #f3ead7">
+<svg viewBox="0 0 100 100" width="36" height="36" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#c9a24a" stroke-width="6"/><path d="M50 4v16M50 80v16M4 50h16M80 50h16" stroke="#c9a24a" stroke-width="6" stroke-linecap="round"/><path d="M50 70V27" stroke="#f3ead7" stroke-width="5" stroke-linecap="round"/><path d="M52 27l17 6.5L52 40z" fill="#c9a24a"/><ellipse cx="50" cy="71" rx="9" ry="3" fill="#f3ead7"/></svg>
+<span style="font-family: 'Playfair Display', Georgia, serif; font-weight: 800; font-size: 26px">Foretally</span>
+</a>
+<nav aria-label="Main" style="display: flex; gap: 24px; align-items: center; flex-wrap: wrap; font-size: 15px; font-weight: 600">
+<a href="#how" style="color: #f3ead7; text-decoration: none">How it works</a>
+<a href="#leagues" style="color: #f3ead7; text-decoration: none">Leagues</a>
+<a href="#pricing" style="color: #f3ead7; text-decoration: none">Pricing</a>
+<a href="events.html" style="color: #f3ead7; text-decoration: none">Organizer login</a>
+<a href="#book" style="background: #c9a24a; color: #1a1405; text-decoration: none; padding: 11px 18px; border-radius: 10px">Book your event</a>
+</nav>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211247"></script>
-<script src="brand.js?v=202612211247"></script>
-<script src="common.js?v=202612211247"></script>
-<script>
-const $ = id => document.getElementById(id);
-function openEvent() {
-  const c = $('openCode').value.trim().toLowerCase();
-  if (c) location.href = 'index.html?e=' + encodeURIComponent(c);
-}
-async function createEvent() {
-  const m = $('newMsg');
-  try {
-    const r = await rpc('create_event', { p_name: $('newName').value, p_pin: $('newPin').value });
-    sessionStorage.setItem('pin', $('newPin').value);
-    location.href = 'admin.html?e=' + r.slug;
-  } catch (e) { m.textContent = e.message; m.className = 'msg err'; }
-}
-function switchEvent() { localStorage.removeItem('eventSlug'); location.href = 'index.html'; }
+</header>
 
-if (!EVENT) {
-  $('pick').style.display = '';
-} else {
-  $('have').style.display = '';
-  $('code').textContent = 'Event code: ' + EVENT;
-  const scoreUrl = location.href.replace(/[^/]*$/, '') + 'score.html?e=' + encodeURIComponent(EVENT);
-  $('scoreUrl').textContent = scoreUrl;
-  try {
-    const q = qrcode(0, 'M'); q.addData(scoreUrl); q.make();
-    $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0 });
-  } catch (e) { $('qr').textContent = 'QR code needs internet to load'; }
-  $('boards').innerHTML = Array.from({ length: 18 }, (_, i) =>
-    `<a class="hole-btn" style="margin:0" href="${eventLink('board.html?hole=' + (i + 1))}">${i + 1}<small>board</small></a>`).join('');
-  api.state().then(s => { $('evName').textContent = s.event.name; })
-    .catch(e => { $('evName').textContent = e.message; });
-}
-</script>
+<section id="top" style="background: #1f4d36; color: #f3ead7; padding: 40px 24px 88px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+<div style="font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: #e3c77d">LIVE GOLF SCORING · BURLINGTON, COLORADO</div>
+<h1 class="hero-h" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-weight: 800; font-size: 60px; line-height: 1.04">A live leaderboard on every tee box.</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.55; color: #e7dfca; max-width: 560px">Teams score on their phones. Boards at each hole show the standings, skins, hole prizes and that hole's sponsor, updated within seconds. Built for charity scrambles, member-guests and weekly leagues.</p>
+<div style="display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px">
+<a href="#book" style="background: #c9a24a; color: #1a1405; text-decoration: none; font-weight: 700; font-size: 17px; padding: 15px 24px; border-radius: 12px">Book your event</a>
+<a href="events.html?e=cy72xt" style="border: 2px solid #f3ead7; color: #f3ead7; text-decoration: none; font-weight: 700; font-size: 17px; padding: 13px 22px; border-radius: 12px">See the live demo</a>
+</div>
+<div style="font-size: 14px; color: #c8d3c4">No app to download. Works over cell data, and keeps scores on the phone when signal drops.</div>
+</div>
+
+<div style="flex: 1 1 480px; min-width: 0">
+<div role="img" aria-label="Example hole board showing hole 3 and 12, the flight A leaderboard, a closest-to-the-pin prize and the hole sponsor" style="background: #0e1d15; border-radius: 18px; overflow: hidden; border: 3px solid #c9a24a; box-shadow: 0 30px 60px rgba(0,0,0,0.35)">
+<div style="display: flex; align-items: stretch; background: #000">
+<div style="background: #c9a24a; color: #1a1405; padding: 10px 18px; text-align: center"><div style="font-size: 11px; font-weight: 800; letter-spacing: 0.2em">HOLE</div><div style="font-size: 34px; font-weight: 900; line-height: 1">3 · 12</div></div>
+<div style="flex: 1; min-width: 0; padding: 10px 16px; display: flex; flex-direction: column; justify-content: center"><div style="font-weight: 800; font-size: 18px; color: #f3ead7">Charity Scramble</div><div style="font-size: 12px; color: #a9b59f">Round 2 of 2 · 18 teams on course</div></div>
+<div style="padding: 10px 18px; text-align: center; border-left: 1px solid #222"><div style="font-size: 11px; color: #a9b59f; letter-spacing: 0.2em">PAR</div><div style="font-size: 30px; font-weight: 900; color: #f0d58a; line-height: 1">4</div><div style="font-size: 10px; color: #a9b59f">315 YDS</div></div>
+</div>
+<div style="background: #f0d58a; color: #1c1600; font-weight: 800; font-size: 13px; padding: 8px 16px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap"><span>CLOSEST TO THE PIN · $100</span><span style="background: #1c1600; color: #f0d58a; padding: 2px 8px; border-radius: 6px">Leader: 6' 2"</span></div>
+<div style="padding: 14px 16px 6px; color: #f3ead7">
+<div style="font-size: 12px; font-weight: 800; letter-spacing: 0.12em; color: #f0d58a; margin-bottom: 6px">FLIGHT A · TOTAL</div>
+
+<div style="display: grid; grid-template-columns: 44px minmax(0,1fr) 56px 64px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid #1c2a21; font-weight: 700; font-size: 17px">
+<span style="color: #a9b59f">T1</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Stratton Equity</span><span style="color: #ff8080; text-align: right; font-weight: 900">-11</span><span style="color: #a9b59f; text-align: right; font-size: 13px">thru 4</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 44px minmax(0,1fr) 56px 64px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid #1c2a21; font-weight: 700; font-size: 17px">
+<span style="color: #a9b59f">T1</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">The Fore Horsemen</span><span style="color: #ff8080; text-align: right; font-weight: 900">-11</span><span style="color: #a9b59f; text-align: right; font-size: 13px">thru 3</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 44px minmax(0,1fr) 56px 64px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid #1c2a21; font-weight: 700; font-size: 17px">
+<span style="color: #a9b59f">3</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Mulligan Outfitters</span><span style="color: #ff8080; text-align: right; font-weight: 900">-10</span><span style="color: #a9b59f; text-align: right; font-size: 13px">thru 3</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 44px minmax(0,1fr) 56px 64px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid #1c2a21; font-weight: 700; font-size: 17px">
+<span style="color: #a9b59f">4</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Burlington Ag</span><span style="color: #ff8080; text-align: right; font-weight: 900">-5</span><span style="color: #a9b59f; text-align: right; font-size: 13px">thru 3</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 44px minmax(0,1fr) 56px 64px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid #1c2a21; font-weight: 700; font-size: 17px">
+<span style="color: #a9b59f">5</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Kit Carson Co-op</span><span style="color: #ff8080; text-align: right; font-weight: 900">-4</span><span style="color: #a9b59f; text-align: right; font-size: 13px">thru 3</span>
+</div>
+
+</div>
+<div style="background: #000; color: #f3ead7; font-size: 13px; font-weight: 700; padding: 9px 16px; display: flex; gap: 10px"><span style="background: #ff6b6b; color: #fff; padding: 1px 8px; border-radius: 4px; font-size: 11px">LIVE</span>Birdie on #3 (R2) · Round 2 underway</div>
+<div style="background: #6a1b9a; color: #fff; text-align: center; font-weight: 800; font-size: 14px; padding: 10px">Hole 3 sponsor · Your Business Here</div>
+</div>
+<div style="font-size: 12px; color: #a9b59f; margin-top: 10px; text-align: center">Example board with sample teams</div>
+</div>
+</div>
+</section>
+
+<section id="how" style="padding: 80px 24px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px">
+<h2 class="sec-h" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 42px; line-height: 1.1; max-width: 760px">Set up the night before. Run the whole day from your phone.</h2>
+<div class="g3" style="display: grid; gap: 24px">
+<div style="background: #ffffff; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 10px"><div style="font-family: 'Playfair Display', Georgia, serif; font-size: 40px; color: #c9a24a; font-weight: 800">1</div><h3 style="margin: 0; font-size: 21px">Add teams and sponsors</h3><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #3c4a40">Pick the course, add teams, flights and start holes, and put a sponsor on every hole. Par and yardage fill in from the course library.</p></div>
+<div style="background: #ffffff; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 10px"><div style="font-family: 'Playfair Display', Georgia, serif; font-size: 40px; color: #c9a24a; font-weight: 800">2</div><h3 style="margin: 0; font-size: 21px">Teams scan the cart sign</h3><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #3c4a40">A QR code on each cart opens the scoring page. One tap per hole. Another team can keep the score, and mismatches get flagged for the scorer's table.</p></div>
+<div style="background: #ffffff; border-radius: 16px; padding: 28px; display: flex; flex-direction: column; gap: 10px"><div style="font-family: 'Playfair Display', Georgia, serif; font-size: 40px; color: #c9a24a; font-weight: 800">3</div><h3 style="margin: 0; font-size: 21px">Everyone watches it live</h3><p style="margin: 0; font-size: 16px; line-height: 1.55; color: #3c4a40">Hole boards, the clubhouse TV and anyone's phone show the leaderboard, skins and prize leaders as scores land.</p></div>
+</div>
+</div>
+</section>
+
+<section style="background: #ffffff; padding: 80px 24px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px">
+<h2 class="sec-h" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 42px; line-height: 1.1">Everything a tournament actually needs</h2>
+<div class="g3" style="display: grid; gap: 28px 36px">
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Scramble, best ball or stroke play</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Flights, shotgun starts and tie positions handled.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Cross-scoring</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Another team keeps your card. Mismatched holes get flagged.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Multi-day events</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Round-by-round and total leaderboard, plus start the next round with one tap.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Mulligan sales</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Track how many each team bought and used. No team uses more than it paid for.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Hole prizes on the boards</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Closest to the pin, long drive and hole in one, with live leaders.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Works with spotty signal</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Scores wait on the phone and send when signal comes back.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Course library</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Par, handicaps and yardage by tee, saved once and reused.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Skins</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Calculated per hole as scores come in, with carryovers.</div></div>
+</div>
+
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10" fill="none" stroke="#c9a24a" stroke-width="2"/><path d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#1f4d36" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="font-weight: 700; font-size: 17px">Runs on tablets or TVs</div><div style="font-size: 15px; line-height: 1.5; color: #4a5a4f">Any screen with a browser can be a hole board.</div></div>
+</div>
+
+</div>
+</div>
+</section>
+
+<section style="background: #1f4d36; color: #f3ead7; padding: 72px 24px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 40px; align-items: center">
+<div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h2 class="sec-h" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 40px; line-height: 1.1">The boards can pay for themselves</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #e7dfca">Every hole gets a full-screen sponsor slide and a sponsor bar that stays up all day. That's worth more to a sponsor than a yard sign, and it's an easy upsell for your hole sponsorships.</p>
+</div>
+<div style="flex: 1 1 360px; min-width: 0; background: #15291e; border: 1px solid #27412f; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 14px; color: #a9b59f">Example math</div>
+<div style="display: flex; justify-content: space-between; font-size: 17px"><span>18 hole sponsors × $100</span><b>$1,800</b></div>
+<div style="display: flex; justify-content: space-between; font-size: 17px"><span>Foretally with our boards</span><b>$750</b></div>
+<div style="font-size: 14px; color: #a9b59f">On a 9-hole course, 9 boards cover all 18 holes.</div>
+</div>
+</div>
+</section>
+
+<section id="leagues" style="padding: 80px 24px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: #8a6d1f">WEEKLY LEAGUES</div>
+<h2 class="sec-h" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 40px; line-height: 1.1">Four-player teams, A through D, all season long</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #3c4a40">A plays A, B plays B. Pick match play points, net stroke play or Stableford. Handicaps start from your numbers, then update every week you close.</p>
+</div>
+<ul style="flex: 1 1 420px; min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px">
+<li style="background: #ffffff; border-radius: 12px; padding: 16px 18px; font-size: 16px"><b>Round-robin schedule</b> built for you, front and back nines alternated</li>
+<li style="background: #ffffff; border-radius: 12px; padding: 16px 18px; font-size: 16px"><b>Strokes worked out per hole</b> from the course's handicap ratings</li>
+<li style="background: #ffffff; border-radius: 12px; padding: 16px 18px; font-size: 16px"><b>Subs and forfeits</b> handled, without touching the regular's handicap</li>
+<li style="background: #ffffff; border-radius: 12px; padding: 16px 18px; font-size: 16px"><b>Standings, handicaps and results</b> on one page the whole league can check</li>
+</ul>
+</div>
+</section>
+
+<section id="pricing" style="background: #ffffff; padding: 80px 24px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px">
+<h2 class="sec-h" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 42px; line-height: 1.1">Simple pricing</h2>
+<div class="g3" style="display: grid; gap: 24px">
+<div style="border: 2px solid #e4dbc4; border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 12px"><div style="font-weight: 700; font-size: 18px">Live scoring</div><div style="font-family: 'Playfair Display', Georgia, serif; font-size: 48px; font-weight: 800">$99<span style="font-family: Inter, sans-serif; font-size: 16px; color: #4a5a4f; font-weight: 500"> / event</span></div><p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4a5a4f">Phone scoring, live leaderboard, cart-sign QR codes, cross-scoring, skins, mulligans and hole prizes. Show it on your own TVs.</p></div>
+<div style="border: 3px solid #c9a24a; border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 12px; background: #fbf7ec"><div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><div style="font-weight: 700; font-size: 18px">Scoring + hole boards</div><span style="background: #1f4d36; color: #f3ead7; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px">Most popular</span></div><div style="font-family: 'Playfair Display', Georgia, serif; font-size: 48px; font-weight: 800">$750<span style="font-family: Inter, sans-serif; font-size: 16px; color: #4a5a4f; font-weight: 500"> / event</span></div><p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4a5a4f">Everything in live scoring, plus screens at the tee boxes, set up and taken down by us. Sponsor slides on every hole.</p><div style="background: #efe6cf; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.45"><b>$400</b> if you use your own tablets or TVs. We set up the board software on them.</div></div>
+<div style="border: 2px solid #e4dbc4; border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 12px"><div style="font-weight: 700; font-size: 18px">League season</div><div style="font-family: 'Playfair Display', Georgia, serif; font-size: 48px; font-weight: 800">$150<span style="font-family: Inter, sans-serif; font-size: 16px; color: #4a5a4f; font-weight: 500"> / season</span></div><p style="margin: 0; font-size: 15px; line-height: 1.55; color: #4a5a4f">Weekly league with A–D matchups, tracked handicaps, three scoring formats and season standings.</p></div>
+</div>
+</div>
+</section>
+
+<section id="book" style="padding: 80px 24px">
+<div style="max-width: 820px; margin: 0 auto; text-align: center; display: flex; flex-direction: column; gap: 18px; align-items: center">
+<h2 class="sec-h" style="margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 44px; line-height: 1.1">Running a scramble or a league this season?</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #3c4a40">Tell us the date, the course and roughly how many teams. We'll set it up with you.</p>
+<a href="mailto:mulliganoutfittersco@gmail.com?subject=Foretally%20event" style="background: #1f4d36; color: #f3ead7; text-decoration: none; font-weight: 700; font-size: 18px; padding: 16px 28px; border-radius: 12px">Email us to book</a>
+<div style="font-size: 15px; color: #4a5a4f">mulliganoutfittersco@gmail.com</div>
+</div>
+</section>
+
+<footer style="background: #0e1d15; color: #a9b59f; padding: 32px 24px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 14px">
+<div><span style="font-family: 'Playfair Display', Georgia, serif; font-weight: 800; color: #f3ead7; font-size: 18px">Foretally</span> · Live scoring by Mulligan Outfitters</div>
+<div>Burlington, Colorado · <a href="events.html" style="color:#a9b59f">Organizer login</a> · <a href="league.html" style="color:#a9b59f">League</a></div>
+</div>
+</footer>
+</div>
 </body>
 </html>

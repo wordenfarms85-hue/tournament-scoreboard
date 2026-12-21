@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612211247">
+<link rel="stylesheet" href="style.css?v=202612211300">
 </head>
 <body>
-<header class="top"><h1>Admin</h1><a href="index.html">Home</a></header>
+<header class="top"><h1>Admin</h1><a href="events.html">Home</a></header>
 <div class="wrap">
 
   <div class="card" id="login">
@@ -139,10 +139,10 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211247"></script>
-<script src="brand.js?v=202612211247"></script>
-<script src="courses.js?v=202612211247"></script>
-<script src="common.js?v=202612211247"></script>
+<script src="config.js?v=202612211300"></script>
+<script src="brand.js?v=202612211300"></script>
+<script src="courses.js?v=202612211300"></script>
+<script src="common.js?v=202612211300"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -203,7 +203,7 @@ function fill(state) {
   const base = location.href.replace(/[^/]*$/, '');
   $('shareBox').innerHTML = `Event code <b style="color:var(--text);font-size:18px">${esc(EVENT)}</b><br>
     Teams score at <a href="${eventLink('score.html')}">${esc(base + eventLink('score.html'))}</a><br>
-    <a href="${eventLink('index.html')}">Printable QR code and board links</a>`;
+    <a href="${eventLink('events.html')}">Printable QR code and board links</a>`;
   D = JSON.parse(JSON.stringify(state));
   const e = D.event;
   $('evName').value = e.name; $('evFormat').value = e.format || 'Scramble';

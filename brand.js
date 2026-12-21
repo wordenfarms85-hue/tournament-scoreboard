@@ -21,7 +21,7 @@
       document.body.appendChild(t);
       return;
     }
-    const bar = document.createElement('a'); bar.className = 'brandbar'; bar.href = 'index.html';
+    const bar = document.createElement('a'); bar.className = 'brandbar'; bar.href = 'events.html';
     bar.innerHTML = `${flag}<b>${BRAND}</b><span>${BY}</span>`;
     document.body.insertBefore(bar, document.body.firstChild);
     const foot = document.createElement('footer'); foot.className = 'brandfoot';

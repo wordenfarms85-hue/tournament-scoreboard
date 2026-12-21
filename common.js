@@ -276,7 +276,7 @@ function showNoEvent(msg) {
   d.style.cssText = 'position:fixed;inset:0;background:#0d1410;color:#eef5ef;display:flex;flex-direction:column;' +
     'align-items:center;justify-content:center;gap:14px;z-index:99;font-family:system-ui;padding:20px;text-align:center';
   d.innerHTML = `<div style="font-size:20px;font-weight:700">${esc(msg)}</div>
-    <a href="index.html" style="color:#3ddc84;font-size:18px">Pick an event</a>`;
+    <a href="events.html" style="color:#3ddc84;font-size:18px">Pick an event</a>`;
   document.body.appendChild(d);
 }
 
