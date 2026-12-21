@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Tournament Scoring</title>
-<link rel="stylesheet" href="style.css?v=202612211230">
+<link rel="stylesheet" href="style.css?v=202612211239">
 <style>
   #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
   #qr img, #qr svg { display: block; width: 220px; height: 220px; }
@@ -17,7 +17,7 @@
 </style>
 </head>
 <body>
-<header class="top"><h1 id="evName">Live Tournament Scoring</h1><span id="code" style="color:var(--muted);font-size:13px"></span></header>
+<header class="top"><h1 id="evName">Tournament scoring</h1><span id="code" style="color:var(--muted);font-size:13px"></span></header>
 <div class="wrap">
 
   <div id="pick" style="display:none">
@@ -51,7 +51,9 @@
       <div class="qrwrap">
         <div id="qr"></div>
         <div>
+          <div style="font-family:Georgia,serif;font-size:26px;font-weight:700">Foretally</div>
           <div style="font-size:20px;font-weight:800">Scan to enter your scores</div>
+          <div style="font-size:13px;color:var(--muted)">Live scoring by Mulligan Outfitters</div>
           <div style="color:var(--muted);margin:6px 0 12px" id="scoreUrl"></div>
           <button class="ghost noprint" onclick="window.print()">Print cart signs</button>
         </div>
@@ -73,8 +75,9 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211230"></script>
-<script src="common.js?v=202612211230"></script>
+<script src="config.js?v=202612211239"></script>
+<script src="brand.js?v=202612211239"></script>
+<script src="common.js?v=202612211239"></script>
 <script>
 const $ = id => document.getElementById(id);
 function openEvent() {
