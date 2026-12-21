@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leaderboard</title>
-<link rel="stylesheet" href="style.css?v=202612211532">
+<link rel="stylesheet" href="style.css?v=202612211551">
 <style>
   .lbfull td, .lbfull th { font-size: 15px; }
   .lbfull td.p { font-weight: 800; font-size: 18px; }
@@ -32,9 +32,9 @@
   <div class="card"><h2>Live feed</h2><div id="feed"></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211532"></script>
-<script src="brand.js?v=202612211532"></script>
-<script src="common.js?v=202612211532"></script>
+<script src="config.js?v=202612211551"></script>
+<script src="brand.js?v=202612211551"></script>
+<script src="common.js?v=202612211551"></script>
 <script>
 let S, open = new Set();
 const fsel = document.getElementById('flight');
@@ -58,7 +58,7 @@ function render() {
           return `<span class="${s ? parClass(s - p, 1) : ''}" title="Hole ${i + 1}">${s || '·'}</span>`; }).join('') + '</div>' : ''}</td>
       ${rcols.map(n => { const x = r.rounds[n - 1]; return `<td style="text-align:right" class="${parClass(x.toPar, x.thru)}">${n > cur ? '' : toPar(x.toPar, x.thru)}</td>`; }).join('')}
       <td class="p ${parClass(r.toPar, r.totalHoles)}" style="text-align:right">${toPar(r.toPar, r.totalHoles)}</td>
-      <td style="text-align:right">${r.thru === 18 ? 'F' : r.thru || '–'}</td>
+      <td style="text-align:right">${r.thru === 18 ? 'F' : r.thru || (S.event.startType === 'teetimes' && r.teeTime ? `<small>${esc(fmtTee(r.teeTime))}${+r.startHole === 10 ? ' #10' : ''}</small>` : '–')}</td>
       <td style="text-align:right">${r.strokes || '–'}</td>
     </tr>`).join('') || '<tr><td colspan="8">No teams yet.</td></tr>';
   document.getElementById('skinsTitle').textContent = S.event.rounds > 1 ? `Round ${S.event.currentRound} skins` : 'Skins';

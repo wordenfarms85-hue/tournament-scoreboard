@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hole Board</title>
-<link rel="stylesheet" href="style.css?v=202612211532">
+<link rel="stylesheet" href="style.css?v=202612211551">
 <style>
   /* Sunlight mode: black on white, heavier type, for tablets outdoors */
   body.board.sun { background: #fff; color: #000; }
@@ -52,10 +52,10 @@
   <div class="bd-spons" id="spons"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211532"></script>
-<script src="brand.js?v=202612211532"></script>
-<script src="courses.js?v=202612211532"></script>
-<script src="common.js?v=202612211532"></script>
+<script src="config.js?v=202612211551"></script>
+<script src="brand.js?v=202612211551"></script>
+<script src="courses.js?v=202612211551"></script>
+<script src="common.js?v=202612211551"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
@@ -139,6 +139,11 @@ function buildScreens(s) {
     for (let i = 0; i < Math.max(1, Math.min(lb.length, ROWS * 3)); i += ROWS)
       out.push({ type: 'lb', title: 'Leaderboard', rows: lb.slice(i, i + ROWS), page: i / ROWS });
   }
+  if (s.event.startType === 'teetimes') {
+    const tees = holeList();
+    const up = lb.filter(r => !r.thru && r.teeTime && tees.includes(+r.startHole || 1)).sort((a, b) => a.teeTime.localeCompare(b.teeTime));
+    if (up.length) out.unshift({ type: 'tees', rows: up.slice(0, ROWS) });
+  }
   if (s.event.skins && started.length) out.push({ type: 'skins' });
   for (const h of holeList()) if (s.event.prizes[h]) out.push({ type: 'prize', hole: h });
   const seen = new Set();
@@ -158,10 +163,16 @@ function renderLB(sc) {
       <td class="pos">${esc(r.posLabel)}</td>
       <td class="name">${esc(r.name)}</td>
       <td class="par ${parClass(r.toPar, r.totalHoles)}">${toPar(r.toPar, r.totalHoles)}</td>
-      <td class="thru">${r.thru === 18 ? 'F' : r.thru ? 'thru ' + r.thru : r.totalHoles ? 'R' + S.event.currentRound + ' –' : '–'}</td>
+      <td class="thru">${r.thru === 18 ? 'F' : r.thru ? 'thru ' + r.thru : S.event.startType === 'teetimes' && r.teeTime ? fmtTee(r.teeTime) : r.totalHoles ? 'R' + S.event.currentRound + ' –' : '–'}</td>
     </tr>`).join('')}</table>`;
 }
 
+function renderTees(sc) {
+  const multi = holeList().length > 1;
+  return `<div class="bd-title">Next on the tee</div><table class="lb"><tbody>${sc.rows.map(r => `<tr>
+    <td class="pos" style="width:22%">${esc(fmtTee(r.teeTime))}</td><td class="name">${esc(r.name)}</td>
+    <td class="thru">${multi ? 'No. ' + (+r.startHole || 1) : ''}</td></tr>`).join('')}</tbody></table>`;
+}
 function renderSkins() {
   const sk = S.skins;
   const won = sk.filter(x => x.status === 'won');
@@ -203,7 +214,7 @@ function show() {
   const sc = screens[idx];
   const main = document.getElementById('main');
   let html = '<div class="empty">Waiting for teams…</div>';
-  if (sc) html = sc.type === 'lb' ? renderLB(sc) : sc.type === 'skins' ? renderSkins() : sc.type === 'prize' ? renderPrize(sc) : renderSponsor(sc);
+  if (sc) html = sc.type === 'lb' ? renderLB(sc) : sc.type === 'skins' ? renderSkins() : sc.type === 'prize' ? renderPrize(sc) : sc.type === 'tees' ? renderTees(sc) : renderSponsor(sc);
   main.innerHTML = `<div class="fade">${html}</div>`;
   if (sc && sc.type === 'sponsor') main.firstChild.classList.remove('fade');
 }

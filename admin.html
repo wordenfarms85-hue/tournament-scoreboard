@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612211532">
+<link rel="stylesheet" href="style.css?v=202612211551">
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="events.html">Home</a></header>
@@ -99,6 +99,7 @@
         <div><label>Event name</label><input id="evName"></div>
         <div><label>Format</label><select id="evFormat"><option>Scramble</option><option>Best Ball</option><option>Stroke Play</option></select></div>
         <div><label>New admin PIN (leave blank to keep)</label><input id="evPin" inputmode="numeric"></div>
+        <div><label>How teams start</label><select id="evStart"><option value="shotgun">Shotgun (everyone at once)</option><option value="teetimes">Tee times</option></select></div>
       </div>
       <label>Who keeps score <span id="modeNote" style="color:var(--muted);font-weight:400"></span></label>
       <select id="evMode">
@@ -117,8 +118,17 @@
     </div>
 
     <div class="card">
-      <h2>Teams <small style="text-transform:none;letter-spacing:0">(start hole = shotgun start)</small></h2>
-      <table><thead><tr><th>Team</th><th>Players</th><th style="width:70px">Flight</th><th style="width:80px">Start</th><th style="width:90px">Code</th><th style="width:170px">Scored by</th><th style="width:40px"></th></tr></thead>
+      <h2>Teams <small id="startNote" style="text-transform:none;letter-spacing:0"></small></h2>
+      <div id="teeGen" style="display:none;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
+        <div class="row">
+          <div><label>First tee time</label><input id="tgFirst" type="time" value="08:00"></div>
+          <div><label>Minutes between groups</label><input id="tgGap" type="number" min="4" max="30" value="10"></div>
+          <div><label>Order</label><select id="tgOrder"><option value="listed">As listed below</option><option value="standings">By standings (leaders go last)</option></select></div>
+        </div>
+        <label><input type="checkbox" id="tgSplit"> Split tee: send groups off No. 1 and No. 10 at the same time</label>
+        <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillTeeTimes()">Fill in tee times</button></div>
+      </div>
+      <table><thead><tr><th>Team</th><th>Players</th><th style="width:70px">Flight</th><th style="width:80px" id="startTh">Start</th><th style="width:90px">Code</th><th style="width:170px">Scored by</th><th style="width:40px"></th></tr></thead>
       <tbody id="teams"></tbody></table>
       <div class="btns" style="margin-top:10px"><button class="ghost" onclick="addTeam()">+ Add team</button>
         <button class="ghost" onclick="autoPair()">Auto-pair scorers</button></div>
@@ -143,10 +153,10 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211532"></script>
-<script src="brand.js?v=202612211532"></script>
-<script src="courses.js?v=202612211532"></script>
-<script src="common.js?v=202612211532"></script>
+<script src="config.js?v=202612211551"></script>
+<script src="brand.js?v=202612211551"></script>
+<script src="courses.js?v=202612211551"></script>
+<script src="common.js?v=202612211551"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -214,6 +224,8 @@ function fill(state) {
   $('evSkins').checked = !!e.skins; $('evCarry').checked = !!e.carryover;
   $('evSkinVal').value = e.skinValue || 0; $('evCode').checked = !!e.requireTeamCode;
   $('evMode').value = e.scoreMode || 'self';
+  $('evStart').value = e.startType || 'shotgun'; setStartUI();
+  $('evStart').onchange = () => { readTeams(); setStartUI(); drawTeams(); };
   $('evRounds').value = e.rounds || 1;
   $('curRound').textContent = `Round ${e.currentRound || 1} of ${e.rounds || 1}`;
   $('nextRoundBtn').disabled = (e.currentRound || 1) >= (e.rounds || 1);
@@ -307,12 +319,42 @@ function applyPlan(plan) {
   document.querySelectorAll('[data-demo]').forEach(b => { b.style.display = free ? 'none' : ''; });
 }
 
+function teeMode() { return $('evStart').value === 'teetimes'; }
+function setStartUI() {
+  const tee = teeMode();
+  $('teeGen').style.display = tee ? '' : 'none';
+  $('startTh').textContent = tee ? 'Tee time' : 'Start hole';
+  $('startTh').style.width = tee ? '170px' : '80px';
+  $('startNote').textContent = tee ? '(tee time and starting tee for each group)' : '(start hole = shotgun start)';
+}
+async function fillTeeTimes() {
+  readTeams();
+  const m = /^(\d{1,2}):(\d{2})$/.exec($('tgFirst').value || '');
+  if (!m) { $('saveMsg').textContent = 'Pick a first tee time.'; $('saveMsg').className = 'msg err'; return; }
+  const gap = Math.max(1, +$('tgGap').value || 10), split = $('tgSplit').checked;
+  let order = D.teams.map((t, i) => i);
+  if ($('tgOrder').value === 'standings') {
+    try { const st = await api.state(); const pos = Object.fromEntries(st.leaderboard.map((r, i) => [r.id, i]));
+      order.sort((a, b) => (pos[D.teams[b].id] ?? -1) - (pos[D.teams[a].id] ?? -1)); } catch (e) {}
+  }
+  const start = +m[1] * 60 + +m[2];
+  order.forEach((ti, k) => {
+    const slot = split ? Math.floor(k / 2) : k, mins = start + slot * gap;
+    D.teams[ti].teeTime = String(Math.floor(mins / 60) % 24).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+    D.teams[ti].startHole = split && k % 2 ? 10 : 1;
+  });
+  drawTeams();
+  $('saveMsg').textContent = 'Tee times filled in. Tap Save event to keep them.'; $('saveMsg').className = 'msg ok';
+}
+
 function drawTeams() {
   $('teams').innerHTML = D.teams.map((t, i) => `<tr>
     <td><input data-i="${i}" data-k="name" value="${esc(t.name)}"></td>
     <td><input data-i="${i}" data-k="players" value="${esc(t.players || '')}"></td>
     <td><input data-i="${i}" data-k="flight" value="${esc(t.flight || '')}"></td>
-    <td><input data-i="${i}" data-k="startHole" type="number" min="1" max="18" value="${t.startHole || 1}"></td>
+    <td>${teeMode() ? `<div style="display:flex;gap:4px"><input data-i="${i}" data-k="teeTime" type="time" value="${esc(t.teeTime || '')}" style="min-width:96px">
+      <select data-i="${i}" data-k="startHole" title="Starting tee"><option value="1">#1</option><option value="10" ${+t.startHole === 10 ? 'selected' : ''}>#10</option></select></div>`
+      : `<input data-i="${i}" data-k="startHole" type="number" min="1" max="18" value="${t.startHole || 1}">`}</td>
     <td><input data-i="${i}" data-k="code" value="${esc(t.code || '')}"></td>
     <td><select data-i="${i}" data-k="scorer"><option value="">—</option>${D.teams.map(o => o.id && o.id !== t.id
       ? `<option value="${esc(o.id)}" ${o.id === t.scorer ? 'selected' : ''}>${esc(o.name)}</option>` : '').join('')}</select></td>
@@ -345,7 +387,7 @@ async function saveAll() {
       pars: [...document.querySelectorAll('[data-par]')].map(i => +i.value),
       skins: $('evSkins').checked, carryover: $('evCarry').checked,
       skinValue: +$('evSkinVal').value || 0, requireTeamCode: $('evCode').checked,
-      scoreMode: $('evMode').value,
+      scoreMode: $('evMode').value, startType: $('evStart').value,
       rounds: +$('evRounds').value || 1, currentRound: D.event.currentRound || 1,
     },
     teams: D.teams, sponsors,

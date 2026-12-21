@@ -104,7 +104,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
   const event = {
     name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
     skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
-    rounds, currentRound: cur, plan: ev.plan || 'free', isDemo: !!ev.is_demo, logosVer: ev.logos_ver || 0,
+    rounds, currentRound: cur, plan: ev.plan || 'free', startType: ev.start_type || 'shotgun', isDemo: !!ev.is_demo, logosVer: ev.logos_ver || 0,
     mulligans: ev.mulligans || { enabled: false }, prizes: ev.prizes || {},
   };
   const usedBy = {};
@@ -146,7 +146,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
     const now = perRound[cur - 1];
     const totalHoles = perRound.reduce((a, x) => a + x.thru, 0);
     return {
-      id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole,
+      id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, teeTime: t.tee_time || '',
       scorer: t.scorer, scorerName: names[t.scorer] || null,
       entries: entriesByRound[cur] || {}, entriesByRound, disputes, pending, disputesAll, rounds: perRound,
       // "thru" and "holes" describe today's round; strokes and to-par are the running total
@@ -177,7 +177,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
   }
   return {
     event, leaderboard, skins,
-    teams: teams.map(t => ({ id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, scorer: t.scorer })),
+    teams: teams.map(t => ({ id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, teeTime: t.tee_time || '', scorer: t.scorer })),
     sponsors: ev.sponsors || {}, titleSponsor: ev.title_sponsor || {},
     feed: feed.map(f => ({ t: Date.parse(f.t) / 1000, text: f.text, kind: f.kind })),
   };
@@ -234,7 +234,7 @@ const api = {
     return { ok: true, state: {
       event: { name: e.name, format: e.format, pars: e.pars, skins: e.skins, carryover: e.carryover,
         skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode,
-        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {}, plan: e.plan || 'free' },
+        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {}, plan: e.plan || 'free', startType: e.start_type || 'shotgun' },
       teams: g.teams || [], sponsors: e.sponsors || {}, titleSponsor: e.title_sponsor || {},
     } };
   },
@@ -302,6 +302,11 @@ function rank(rows) {
   out.forEach(r => { if (r.pos) n[r.pos] = (n[r.pos] || 0) + 1; });
   out.forEach(r => { r.posLabel = r.pos ? (n[r.pos] > 1 ? 'T' : '') + r.pos : '-'; });
   return out;
+}
+// '13:20' -> '1:20 PM'
+function fmtTee(t) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return '';
+  const h = +m[1]; return `${(h + 11) % 12 + 1}:${m[2]} ${h < 12 ? 'AM' : 'PM'}`;
 }
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
