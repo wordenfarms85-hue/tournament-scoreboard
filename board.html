@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hole Board</title>
-<link rel="stylesheet" href="style.css?v=202612211158">
+<link rel="stylesheet" href="style.css?v=202612211222">
 <style>
   /* Sunlight mode: black on white, heavier type, for tablets outdoors */
   body.board.sun { background: #fff; color: #000; }
@@ -38,33 +38,46 @@
   <div class="bd-spons" id="spons"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211158"></script>
-<script src="courses.js?v=202612211158"></script>
-<script src="common.js?v=202612211158"></script>
+<script src="config.js?v=202612211222"></script>
+<script src="courses.js?v=202612211222"></script>
+<script src="common.js?v=202612211222"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
 const HOLE = Math.min(18, Math.max(1, parseInt(qs('hole', savedHole || '0')) || 1));
 const NEED_PICK = !qs('hole', null) && !savedHole;
+// A board can cover two holes: the same tee played twice (1 & 10 on a 9-hole course), or one placed between holes (1 & 2).
+const savedHole2 = (() => { try { return qs('hole', null) ? null : localStorage.getItem('boardHole2'); } catch (e) { return null; } })();
+let HOLE2 = parseInt(qs('hole2', savedHole2 || '0')) || null;
+if (HOLE2 === HOLE || HOLE2 < 1 || HOLE2 > 18) HOLE2 = null;
+const HOLE2_SET = !!HOLE2 || qs('hole2', null) === '0';
+const holeList = () => HOLE2 ? [HOLE, HOLE2] : [HOLE];
 const SUN = qs('sun', (() => { try { return localStorage.getItem('boardSun'); } catch (e) { return null; } })()) === '1';
 if (SUN) document.body.classList.add('sun');
 const ROTATE = (parseInt(qs('rotate', '8')) || 8) * 1000;
 const ROWS = parseInt(qs('rows', '8')) || 8;
 let S = null, screens = [], idx = 0, timer = null;
-document.title = 'Hole ' + HOLE + ' board';
+document.title = 'Hole ' + HOLE + (HOLE2 ? ' & ' + HOLE2 : '') + ' board';
 
 // ---------- tablet kiosk helpers ----------
 function pickHole() {
   const d = document.createElement('div'); d.className = 'pickhole';
+  const btn = (a, b, label) => `<button data-h="${a}" data-h2="${b || 0}">${label}</button>`;
   d.innerHTML = `<h1>Which hole is this tablet on?</h1>
-    <div class="g">${Array.from({ length: 18 }, (_, i) => `<button data-h="${i + 1}">${i + 1}</button>`).join('')}</div>
+    <div class="g">${Array.from({ length: 18 }, (_, i) => btn(i + 1, 0, i + 1)).join('')}</div>
+    <h1 style="font-size:2.6vh;margin-top:1vh">Or one board for two holes</h1>
+    <div class="g" style="grid-template-columns:repeat(9,1fr)">${Array.from({ length: 9 }, (_, i) => btn(i + 1, i + 10, `${i + 1}&nbsp;&amp;&nbsp;${i + 10}`)).join('')}</div>
+    <div class="g" style="grid-template-columns:repeat(9,1fr)">${Array.from({ length: 9 }, (_, i) => btn(2 * i + 1, 2 * i + 2, `${2 * i + 1}&nbsp;&amp;&nbsp;${2 * i + 2}`)).join('')}</div>
+    <div style="color:var(--muted);font-size:2vh">Top row: same tee played twice (9-hole course). Bottom row: board placed between two holes.</div>
     <label><input type="checkbox" id="sunBox" ${SUN ? 'checked' : ''}> Sunlight mode (black on white, easier to read outdoors)</label>`;
+  d.querySelectorAll('.pickhole button').forEach(b => b.style.fontSize = b.dataset.h2 !== '0' ? '2.4vh' : '');
   d.querySelectorAll('button').forEach(b => b.onclick = () => {
     try {
       localStorage.setItem('boardHole', b.dataset.h);
+      localStorage.setItem('boardHole2', b.dataset.h2);
       localStorage.setItem('boardSun', d.querySelector('#sunBox').checked ? '1' : '0');
     } catch (e) {}
-    const u = new URL(location.href); u.searchParams.set('hole', b.dataset.h);
+    const u = new URL(location.href); u.searchParams.set('hole', b.dataset.h); u.searchParams.set('hole2', b.dataset.h2);
     u.searchParams.set('sun', d.querySelector('#sunBox').checked ? '1' : '0');
     location.href = u.toString();
   });
@@ -92,8 +105,8 @@ document.addEventListener('pointerup', () => {
   keepAwake();
 });
 
-function sponsorFor(s) {
-  return s.sponsors[String(HOLE)] || (s.titleSponsor && s.titleSponsor.name ? { ...s.titleSponsor, color: '#2e7d32' } : null);
+function sponsorFor(s, h = HOLE) {
+  return s.sponsors[String(h)] || (s.titleSponsor && s.titleSponsor.name ? { ...s.titleSponsor, color: '#2e7d32' } : null);
 }
 
 function buildScreens(s) {
@@ -112,7 +125,11 @@ function buildScreens(s) {
       out.push({ type: 'lb', title: 'Leaderboard', rows: lb.slice(i, i + ROWS), page: i / ROWS });
   }
   if (s.event.skins && started.length) out.push({ type: 'skins' });
-  if (sponsorFor(s)) out.push({ type: 'sponsor' });
+  const seen = new Set();
+  for (const h of holeList()) {
+    const sp = sponsorFor(s, h);
+    if (sp && !seen.has(sp.name)) { seen.add(sp.name); out.push({ type: 'sponsor', hole: h }); }
+  }
   return out;
 }
 
@@ -136,16 +153,16 @@ function renderSkins() {
   return `<div class="bd-title"><span>${S.event.rounds > 1 ? 'Round ' + S.event.currentRound + ' skins' : 'Skins'}${total ? ' · $' + total.toLocaleString() + ' won' : ''}</span>${dots()}</div>
   <div class="skins-grid">${sk.map(x => `
     <div class="skin ${x.status}">
-      <div class="h">#${x.hole}${x.hole === HOLE ? ' ◀' : ''}</div>
+      <div class="h">#${x.hole}${holeList().includes(x.hole) ? ' ◀' : ''}</div>
       <div class="w">${x.status === 'won' ? esc(x.team) : x.status === 'tied' ? 'Tied – carry' : x.posted + '/' + x.of}</div>
       <div class="v">${x.status === 'won' && x.value ? '$' + x.value : x.status === 'won' ? x.skins + ' skin' + (x.skins > 1 ? 's' : '') : '&nbsp;'}</div>
     </div>`).join('')}</div>`;
 }
 
-function renderSponsor() {
-  const sp = sponsorFor(S);
+function renderSponsor(sc) {
+  const h = (sc && sc.hole) || HOLE, sp = sponsorFor(S, h);
   return `<div class="sponsor-full" style="background:${esc(sp.color || '#2e7d32')}">
-    <div class="pre">Hole ${HOLE} sponsored by</div>
+    <div class="pre">Hole ${h} sponsored by</div>
     <div class="name">${esc(sp.name)}</div>
     <div class="tag">${esc(sp.tagline || '')}</div></div>`;
 }
@@ -160,7 +177,7 @@ function show() {
   const sc = screens[idx];
   const main = document.getElementById('main');
   let html = '<div class="empty">Waiting for teams…</div>';
-  if (sc) html = sc.type === 'lb' ? renderLB(sc) : sc.type === 'skins' ? renderSkins() : renderSponsor();
+  if (sc) html = sc.type === 'lb' ? renderLB(sc) : sc.type === 'skins' ? renderSkins() : renderSponsor(sc);
   main.innerHTML = `<div class="fade">${html}</div>`;
   if (sc && sc.type === 'sponsor') main.firstChild.classList.remove('fade');
 }
@@ -171,10 +188,16 @@ function next() {
 }
 
 function renderStatic(s) {
-  document.getElementById('holeNum').textContent = HOLE;
-  document.getElementById('parNum').textContent = s.event.pars[HOLE - 1];
-  const y = yds(s.event.course, HOLE);
-  document.getElementById('ydsNum').textContent = y ? y + ' YDS' : '';
+  // 9-hole course: a board on hole 3 also covers 12 unless told otherwise
+  if (!HOLE2_SET && s.event.course && s.event.course.holes === 9) HOLE2 = HOLE <= 9 ? HOLE + 9 : null;
+  const hs = holeList();
+  const hn = document.getElementById('holeNum');
+  hn.textContent = hs.join(' · '); hn.style.fontSize = hs.length > 1 ? '6vh' : '';
+  const pars = hs.map(h => s.event.pars[h - 1]);
+  document.getElementById('parNum').textContent = new Set(pars).size === 1 ? pars[0] : pars.join(' / ');
+  const ys = hs.map(h => yds(s.event.course, h)).filter(Boolean);
+  document.getElementById('ydsNum').textContent = ys.length ? (new Set(ys).size === 1 ? ys[0] : ys.join(' / ')) + ' YDS' : '';
+  document.title = 'Hole ' + hs.join(' & ') + ' board';
   document.getElementById('evName').textContent = s.event.name;
   const started = s.leaderboard.filter(r => r.thru > 0).length;
   document.getElementById('evSub').textContent = (s.event.rounds > 1 ? `Round ${s.event.currentRound} of ${s.event.rounds} · ` : '') +
@@ -183,10 +206,11 @@ function renderStatic(s) {
   const t = document.getElementById('ticker');
   const html = feed.map(f => `<span class="${esc(f.kind)}">${esc(f.text)}</span>`).join('');
   if (t.dataset.html !== html) { t.dataset.html = html; t.innerHTML = html; }
-  const sp = sponsorFor(s);
+  const sps = [...new Map(hs.map(h => [h, sponsorFor(s, h)]).filter(([, x]) => x).map(([h, x]) => [x.name, { h, x }])).values()];
   const bar = document.getElementById('spons');
-  bar.style.background = sp ? (sp.color || '#2e7d32') : '#000';
-  bar.innerHTML = sp ? `<small>Hole ${HOLE} sponsor</small> ${esc(sp.name)}` : '';
+  bar.style.background = sps.length ? (sps[0].x.color || '#2e7d32') : '#000';
+  bar.innerHTML = sps.length === 1 ? `<small>Hole ${hs.length > 1 ? hs.join(' & ') : sps[0].h} sponsor</small> ${esc(sps[0].x.name)}`
+    : sps.map(({ h, x }) => `<small>#${h}</small> ${esc(x.name)}`).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
 }
 
 poll(s => {

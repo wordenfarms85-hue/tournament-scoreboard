@@ -21,7 +21,7 @@ async function courseInfo(ref) {
     const c = await getCourse(ref.id);
     if (!c) return null;
     const tee = (c.tees || []).find(t => t.name === ref.tee) || (c.tees || [])[0] || null;
-    return { id: c.id, name: c.name, tee: tee ? tee.name : '', yards: tee ? tee.yards : null,
+    return { id: c.id, name: c.name, holes: c.holes, tee: tee ? tee.name : '', yards: tee ? tee.yards : null,
       rating: tee ? tee.rating : null, slope: tee ? tee.slope : null, si: c.si, pars: c.pars, verified: c.verified };
   } catch (e) { return null; }
 }
