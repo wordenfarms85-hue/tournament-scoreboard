@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612211414">
+<link rel="stylesheet" href="style.css?v=202612211421">
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="events.html">Home</a></header>
@@ -15,6 +15,7 @@
     <label>Admin PIN for this event</label>
     <input id="pin" type="password" inputmode="numeric">
     <div class="btns" style="margin-top:10px"><button onclick="signIn()">Open admin</button></div>
+    <div id="demoHint" style="display:none;margin-top:10px;color:var(--gold)">Demo tournament: the PIN is <b>1234</b>.</div>
     <div class="msg" id="loginMsg"></div>
   </div>
 
@@ -142,10 +143,10 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211414"></script>
-<script src="brand.js?v=202612211414"></script>
-<script src="courses.js?v=202612211414"></script>
-<script src="common.js?v=202612211414"></script>
+<script src="config.js?v=202612211421"></script>
+<script src="brand.js?v=202612211421"></script>
+<script src="courses.js?v=202612211421"></script>
+<script src="common.js?v=202612211421"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -457,6 +458,7 @@ setInterval(() => { if ($('panel').style.display !== 'none') { refreshDisputes()
 
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 if (PIN) signIn();
+if (EVENT) api.state().then(st => { if (st.event.isDemo) { $('demoHint').style.display = ''; if (!$('pin').value) $('pin').value = '1234'; } }).catch(() => {});
 </script>
 </body>
 </html>

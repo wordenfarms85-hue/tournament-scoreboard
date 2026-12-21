@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tournament scoring</title>
-<link rel="stylesheet" href="style.css?v=202612211414">
+<link rel="stylesheet" href="style.css?v=202612211421">
 <style>
   #qr { background: #fff; padding: 14px; border-radius: 12px; display: inline-block; }
   #qr img, #qr svg { display: block; width: 220px; height: 220px; }
@@ -46,6 +46,11 @@
   </div>
 
   <div id="have" style="display:none">
+    <div class="card" id="demoCard" style="display:none;border-color:var(--gold)">
+      <h2>This is the demo tournament</h2>
+      <p style="margin:0">Look around as a player, or see the organizer side: open <a href="admin.html"><b>Admin</b></a> and use PIN <b style="color:var(--gold);font-size:20px">1234</b>.</p>
+      <p style="color:var(--muted);font-size:13px;margin:8px 0 0">Feel free to change things. "Load demo event" in Admin puts it back the way it was.</p>
+    </div>
     <div class="card links">
       <h2>Players</h2>
       <a href="score.html"><b>Enter scores</b> — open this on each team's phone</a>
@@ -81,9 +86,9 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211414"></script>
-<script src="brand.js?v=202612211414"></script>
-<script src="common.js?v=202612211414"></script>
+<script src="config.js?v=202612211421"></script>
+<script src="brand.js?v=202612211421"></script>
+<script src="common.js?v=202612211421"></script>
 <script>
 const $ = id => document.getElementById(id);
 function openEvent() {
@@ -106,6 +111,7 @@ if (!EVENT) {
   $('boards').innerHTML = Array.from({ length: 18 }, (_, i) =>
     `<a class="hole-btn" style="margin:0" href="${eventLink('board.html?hole=' + (i + 1))}">${i + 1}<small>board</small></a>`).join('');
   api.state().then(s => { $('evName').textContent = s.event.name;
+    if (s.event.isDemo) $('demoCard').style.display = '';
     if (s.event.plan !== 'pro') { $('boardsCard').style.display = 'none'; $('code').textContent += ' · Free round'; } })
     .catch(e => { $('evName').textContent = e.message; });
 }

@@ -104,7 +104,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
   const event = {
     name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
     skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
-    rounds, currentRound: cur, plan: ev.plan || 'free', logosVer: ev.logos_ver || 0,
+    rounds, currentRound: cur, plan: ev.plan || 'free', isDemo: !!ev.is_demo, logosVer: ev.logos_ver || 0,
     mulligans: ev.mulligans || { enabled: false }, prizes: ev.prizes || {},
   };
   const usedBy = {};
