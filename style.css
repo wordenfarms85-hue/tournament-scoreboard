@@ -63,7 +63,7 @@ body.board { height: 100vh; overflow: hidden; display: flex; flex-direction: col
 .bd-hole { background: var(--green); color: #032011; padding: 1.2vh 2.4vw; text-align: center; }
 .bd-hole .n { font-size: 9vh; font-weight: 900; line-height: 1; }
 .bd-hole .l { font-size: 2.2vh; font-weight: 800; letter-spacing: .2em; }
-.bd-info { flex: 1; padding: 1.4vh 2vw; display: flex; flex-direction: column; justify-content: center; }
+.bd-info { flex: 1; min-width: 0; padding: 1.4vh 2vw; display: flex; flex-direction: column; justify-content: center; }
 .bd-info .ev { font-size: 4.2vh; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bd-info .sub { font-size: 2.6vh; color: var(--muted); }
 .bd-par { padding: 1.2vh 2.4vw; text-align: center; border-left: 2px solid #222; }
