@@ -285,7 +285,9 @@ footer a{color:#d9cfb8}
   if (!window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const plugins = [window.ScrollTrigger, window.DrawSVGPlugin, window.SplitText].filter(Boolean);
   gsap.registerPlugin(...plugins);
+  gsap.ticker.lagSmoothing(0); // keep to the clock on slow devices instead of slowing down
   const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+  setTimeout(() => tl.progress(1), 4000); // never leave the hero half-drawn
   if (window.DrawSVGPlugin) tl.from('.topo path', { drawSVG: '0%', duration: 2.8, stagger: 0.09, ease: 'power2.inOut' }, 0);
   const h = document.getElementById('headline');
   if (window.SplitText && h) {
