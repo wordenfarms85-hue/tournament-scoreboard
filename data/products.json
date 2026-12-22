@@ -74,18 +74,18 @@
     "id": "swaghat",
     "section": "swag",
     "name": "Mulligan Hat",
-    "description": "Richardson hat with your pick of design laser-engraved on a leatherette patch. The Burlington Contour patch is shown.",
+    "description": "Richardson hat with your pick of design laser-engraved on a leatherette patch. The Colorado Contour patch is shown.",
     "price": 30,
     "status": "available",
     "image": "/assets/hats-group.jpg",
     "option_label": "Design",
     "options": [
       {
-        "name": "Burlington Contour (cream)",
+        "name": "Colorado Contour (cream)",
         "price": 0
       },
       {
-        "name": "Burlington Contour (brown)",
+        "name": "Colorado Contour (brown)",
         "price": 0
       },
       {
@@ -106,11 +106,11 @@
     "option_label": "Design",
     "options": [
       {
-        "name": "Burlington Contour (cream)",
+        "name": "Colorado Contour (cream)",
         "price": 0
       },
       {
-        "name": "Burlington Contour (brown)",
+        "name": "Colorado Contour (brown)",
         "price": 0
       },
       {
@@ -131,11 +131,11 @@
     "option_label": "Design",
     "options": [
       {
-        "name": "Burlington Contour (cream)",
+        "name": "Colorado Contour (cream)",
         "price": 0
       },
       {
-        "name": "Burlington Contour (brown)",
+        "name": "Colorado Contour (brown)",
         "price": 0
       },
       {
@@ -161,7 +161,7 @@
     "id": "contourtee",
     "section": "swag",
     "name": "Contour Series T-Shirt",
-    "description": "Soft tee with the Burlington Contour design: the plains around home at 4,167 feet.",
+    "description": "Soft tee with the Colorado Contour design, a topographic map of Colorado.",
     "price": 0,
     "status": "coming_soon",
     "image": "/assets/contour-brown.jpg",
