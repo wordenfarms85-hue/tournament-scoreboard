@@ -159,13 +159,20 @@ async function openGreenMap(box, c, done) {
     const left = c.greens.filter(g => !g).length;
     q('note').textContent = left ? `Hole ${hole}: tap its green. ${left} left to set.` : 'All greens set. Tap Done, then Save course.';
   }
+  setTimeout(() => map.invalidateSize(), 200); setTimeout(() => map.invalidateSize(), 800);
   const set = c.greens.filter(Boolean);
   if (set.length) map.fitBounds(L.latLngBounds(set.map(g => [g.lat, g.lng])).pad(0.2)); else map.setView([39.5, -98.5], 4);
   async function find() {
+    // try the full text, then golf courses near the town, then just the town
+    const text = q('find').value.trim(), town = [c.city, c.state].filter(Boolean).join(', ');
+    const tries = [[text, 17], [town ? 'golf course, ' + town : '', 16], [town, 14]].filter(t => t[0]);
     try {
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q('find').value));
-      const j = await r.json();
-      if (j[0]) map.setView([+j[0].lat, +j[0].lon], 16); else q('note').textContent = 'Not found. Try the town name, or drag the map.';
+      for (const [t, z] of tries) {
+        const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent(t));
+        const j = await r.json();
+        if (j[0]) { map.setView([+j[0].lat, +j[0].lon], z); if (z < 17) q('note').textContent = 'Showing the area. Drag to the course and zoom in, then tap the greens.'; return; }
+      }
+      q('note').textContent = 'Not found. Drag and zoom the map to the course.';
     } catch (err) { q('note').textContent = 'Search failed. Drag and zoom the map instead.'; }
   }
   if (!set.length) find();
