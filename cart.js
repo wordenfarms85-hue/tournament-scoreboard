@@ -48,6 +48,13 @@
     const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: PUB },
       body: JSON.stringify({ items: c.map(x => ({ id: x.id, option: x.option, qty: x.qty })) }) });
     let j = {}; try { j = await r.json(); } catch (e) {}
+    if (r.status === 503) {
+      // Cart checkout not switched on yet: a single scoring package still goes to its own Stripe page
+      const LINKS = { fore99: 'https://buy.stripe.com/fZubJ1b2k7VMdZff6scjS00', fore750: 'https://buy.stripe.com/aFa6oH5I0dg65sJ2jGcjS01',
+        fore400: 'https://buy.stripe.com/6oU6oHfiA6RI3kB8I4cjS02', league: 'https://buy.stripe.com/eVq6oH1rKfoef3j9M8cjS03' };
+      if (c.length === 1 && c[0].qty === 1 && LINKS[c[0].id]) { location.href = LINKS[c[0].id]; return; }
+      throw new Error('Online checkout for this cart opens soon. Hats and patches can be bought on our Etsy shop right now, or email mulliganoutfittersco@gmail.com and we\'ll send you an invoice.');
+    }
     if (!r.ok || !j.url) throw new Error(j.error || 'Checkout is not answering right now. Please try again.');
     location.href = j.url;
   }
