@@ -1,0 +1,78 @@
+media:
+  input: assets
+  output: /assets
+  extensions: [jpg, jpeg, png, webp, svg, gif]
+
+content:
+  - name: products
+    label: Shop products
+    description: "Everything in the Mulligan Outfitters shop (hats, swag, accessories). Prices here are what checkout charges. Foretally scoring packages are set in Stripe, not here."
+    type: file
+    path: data/products.json
+    format: json
+    list:
+      collapsible:
+        collapsed: true
+        summary: "{name} · ${price} · {status}"
+    fields:
+      - name: name
+        label: Product name
+        type: string
+        required: true
+      - name: id
+        label: Product code
+        type: string
+        required: true
+        pattern: "^[a-z0-9]+$"
+        description: "Short code with lowercase letters and numbers only, like contourtee. Never change it once a product has sold; orders use it."
+      - name: section
+        label: Shop section
+        type: select
+        required: true
+        default: accessories
+        options:
+          values:
+            - { value: apparel, label: "Hats, towels & patches" }
+            - { value: swag, label: "Mulligan Outfitters swag" }
+            - { value: accessories, label: "Accessories" }
+      - name: status
+        label: Status
+        type: select
+        required: true
+        default: available
+        options:
+          values:
+            - { value: available, label: "For sale" }
+            - { value: coming_soon, label: "Coming soon" }
+            - { value: hidden, label: "Hidden" }
+      - name: price
+        label: Price ($)
+        type: number
+        required: true
+        default: 0
+      - name: description
+        type: text
+      - name: image
+        label: Photo
+        type: image
+      - name: option_label
+        label: Choice name
+        type: string
+        description: "What the dropdown is called, like Patch, Design, Color or Size. Leave blank if there are no choices."
+      - name: options
+        label: Choices
+        type: object
+        list: true
+        description: "Leave a choice's price at 0 to use the main price."
+        fields:
+          - name: name
+            label: Choice
+            type: string
+            required: true
+          - name: price
+            label: Price for this choice ($)
+            type: number
+            default: 0
+      - name: etsy
+        label: Etsy link (optional)
+        type: string

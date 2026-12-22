@@ -1,0 +1,253 @@
+[
+  {
+    "id": "hat",
+    "section": "apparel",
+    "name": "Custom Patch Trucker Hat",
+    "description": "Trucker hat with a laser-engraved leatherette, leather or printed logo patch.",
+    "price": 30,
+    "status": "available",
+    "image": "/assets/products/hat.svg",
+    "option_label": "Patch",
+    "options": [
+      {
+        "name": "Leatherette patch",
+        "price": 0
+      },
+      {
+        "name": "Leather patch",
+        "price": 0
+      },
+      {
+        "name": "Printed patch",
+        "price": 0
+      }
+    ],
+    "etsy": "https://www.etsy.com/listing/4635549618/custom-patch-trucker-hat-laser-engraved"
+  },
+  {
+    "id": "patch",
+    "section": "apparel",
+    "name": "Custom Patch",
+    "description": "Personalized logo patch for hats, in laser-engraved leatherette, leather or print.",
+    "price": 10,
+    "status": "available",
+    "image": "/assets/products/patch.svg",
+    "option_label": "Patch",
+    "options": [
+      {
+        "name": "Leatherette patch",
+        "price": 0
+      },
+      {
+        "name": "Leather patch",
+        "price": 0
+      },
+      {
+        "name": "Printed patch",
+        "price": 0
+      }
+    ],
+    "etsy": "https://www.etsy.com/listing/4635535707/custom-patch-laser-engraved-leatherette"
+  },
+  {
+    "id": "towel",
+    "section": "apparel",
+    "name": "Leather Patch Golf Towel",
+    "description": "Heavy cotton golf towel with a clip, finished with a laser-engraved leatherette or leather patch with your logo, initials or name.",
+    "price": 28,
+    "status": "available",
+    "image": "/assets/products/towel.svg",
+    "option_label": "Patch",
+    "options": [
+      {
+        "name": "Leatherette patch",
+        "price": 0
+      },
+      {
+        "name": "Leather patch",
+        "price": 0
+      }
+    ],
+    "etsy": ""
+  },
+  {
+    "id": "swaghat",
+    "section": "swag",
+    "name": "Mulligan Hat",
+    "description": "Richardson hat with your pick of design laser-engraved on a leatherette patch. The Burlington Contour patch is shown.",
+    "price": 30,
+    "status": "available",
+    "image": "/assets/hats-group.jpg",
+    "option_label": "Design",
+    "options": [
+      {
+        "name": "Burlington Contour (cream)",
+        "price": 0
+      },
+      {
+        "name": "Burlington Contour (brown)",
+        "price": 0
+      },
+      {
+        "name": "Mulligan crest",
+        "price": 0
+      }
+    ],
+    "etsy": ""
+  },
+  {
+    "id": "swagtowel",
+    "section": "swag",
+    "name": "Mulligan Golf Towel",
+    "description": "Cotton golf towel with a clip and a leatherette patch in your pick of design.",
+    "price": 26,
+    "status": "available",
+    "image": "/assets/contour-cream.jpg",
+    "option_label": "Design",
+    "options": [
+      {
+        "name": "Burlington Contour (cream)",
+        "price": 0
+      },
+      {
+        "name": "Burlington Contour (brown)",
+        "price": 0
+      },
+      {
+        "name": "Mulligan crest",
+        "price": 0
+      }
+    ],
+    "etsy": ""
+  },
+  {
+    "id": "swagtag",
+    "section": "swag",
+    "name": "Mulligan Bag Tag",
+    "description": "Engraved leatherette bag tag in your pick of design. Add your name for the back at checkout if you like.",
+    "price": 16,
+    "status": "available",
+    "image": "/assets/contour-brown.jpg",
+    "option_label": "Design",
+    "options": [
+      {
+        "name": "Burlington Contour (cream)",
+        "price": 0
+      },
+      {
+        "name": "Burlington Contour (brown)",
+        "price": 0
+      },
+      {
+        "name": "Mulligan crest",
+        "price": 0
+      }
+    ],
+    "etsy": ""
+  },
+  {
+    "id": "swagmarker",
+    "section": "swag",
+    "name": "Mulligan Crest Ball Marker",
+    "description": "Engraved ball marker with the Mulligan Outfitters crest.",
+    "price": 10,
+    "status": "available",
+    "image": "/assets/mo-crest.svg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "contourtee",
+    "section": "swag",
+    "name": "Contour Series T-Shirt",
+    "description": "Soft tee with the Burlington Contour design: the plains around home at 4,167 feet.",
+    "price": 0,
+    "status": "coming_soon",
+    "image": "/assets/contour-brown.jpg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "marker",
+    "section": "accessories",
+    "name": "Custom Ball Marker",
+    "description": "3D printed in your colors, or laser-engraved wood, with your logo, initials or name.",
+    "price": 12,
+    "status": "available",
+    "image": "/assets/ball-markers.jpg",
+    "option_label": "Style",
+    "options": [
+      {
+        "name": "3D printed",
+        "price": 12
+      },
+      {
+        "name": "Engraved wood",
+        "price": 15
+      }
+    ],
+    "etsy": ""
+  },
+  {
+    "id": "divot",
+    "section": "accessories",
+    "name": "Divot Tool and Ball Marker",
+    "description": "Divot tool and matching ball marker, laser-engraved with your logo, initials or name.",
+    "price": 15,
+    "status": "available",
+    "image": "/assets/products/divot.svg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "bagtag",
+    "section": "accessories",
+    "name": "Engraved Bag Tag",
+    "description": "Laser-engraved leatherette bag tag with your name, logo or club.",
+    "price": 18,
+    "status": "available",
+    "image": "/assets/products/bagtag.svg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "wallet",
+    "section": "accessories",
+    "name": "Card Wallet",
+    "description": "Slim card wallet with your logo.",
+    "price": 0,
+    "status": "coming_soon",
+    "image": "/assets/products/wallet.svg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "tees",
+    "section": "accessories",
+    "name": "Personalized Tees",
+    "description": "Ten 3D printed tees in your colors with your name or initials.",
+    "price": 12,
+    "status": "coming_soon",
+    "image": "/assets/products/tees.svg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "giftset",
+    "section": "accessories",
+    "name": "Golfer Gift Set",
+    "description": "Ball marker, divot tool and engraved bag tag, all personalized to match. Save $6.",
+    "price": 39,
+    "status": "available",
+    "image": "/assets/products/giftset.svg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  }
+]

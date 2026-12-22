@@ -1,5 +1,5 @@
 // Mulligan Outfitters cart: kept on the visitor's device, paid in one Stripe checkout.
-// Prices shown here are for display; the checkout server uses its own price list.
+// Prices shown here are for display; the checkout server re-reads data/products.json and charges from that.
 (function () {
   const KEY = 'moCart', LOGO = 'moLogo';
   const STORE = 'https://qsbbdfmmcuyjyttgsjzj.supabase.co/storage/v1/object/logos/';
@@ -7,35 +7,38 @@
     'application/pdf': 'pdf', 'application/postscript': 'eps', 'application/illustrator': 'ai' };
   const FN = 'https://qsbbdfmmcuyjyttgsjzj.supabase.co/functions/v1/checkout';
   const PUB = 'sb_publishable_4qWz4gJaZ7bRqis-7-c7SQ_R4AN-7Hy';
-  const PATCH = ['Leatherette patch', 'Leather patch', 'Printed patch'];
+  // Scoring packages are fixed Stripe prices. Gear comes from data/products.json (edited in Pages CMS).
   const ITEMS = {
-    hat: { name: 'Custom Patch Trucker Hat', price: 30, ship: true, options: PATCH },
-    patch: { name: 'Custom Patch', price: 10, ship: true, options: PATCH },
     fore99: { name: 'Foretally live scoring (1 event)', price: 149 },
     course: { name: 'Foretally course plan (1 year)', price: 499 },
     fore750: { name: 'Foretally scoring + our hole boards (1 event)', price: 750 },
     fore400: { name: 'Foretally scoring + boards on your screens (1 event)', price: 400 },
     league: { name: 'Foretally league season', price: 150 },
-    marker: { name: 'Custom Ball Marker', price: 12, ship: true, options: ['3D printed', 'Engraved wood'], optPrice: { '3D printed': 12, 'Engraved wood': 15 } },
-    divot: { name: 'Divot Tool and Ball Marker', price: 15, ship: true },
-    bagtag: { name: 'Engraved Leatherette Bag Tag', price: 18, ship: true },
-    towel: { name: 'Leather Patch Golf Towel', price: 28, ship: true, options: ['Leatherette patch', 'Leather patch'] },
-    swaghat: { name: 'Mulligan Hat', price: 30, ship: true, options: ['Burlington Contour (cream)', 'Burlington Contour (brown)', 'Mulligan crest'] },
-    swagtowel: { name: 'Mulligan Golf Towel', price: 26, ship: true, options: ['Burlington Contour (cream)', 'Burlington Contour (brown)', 'Mulligan crest'] },
-    swagmarker: { name: 'Mulligan Crest Ball Marker', price: 10, ship: true },
-    swagtag: { name: 'Mulligan Bag Tag', price: 16, ship: true, options: ['Burlington Contour (cream)', 'Burlington Contour (brown)', 'Mulligan crest'] },
-    giftset: { name: 'Golfer Gift Set (marker, divot tool, bag tag)', price: 39, ship: true },
   };
-  function priceOf(x) { const it = ITEMS[x.id]; return (it.optPrice && it.optPrice[x.option]) || it.price; }
+  let loaded = false;
+  const ready = fetch('data/products.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : [])
+    .catch(() => [])
+    .then(list => {
+      list = Array.isArray(list) ? list : [];
+      list.forEach(p => {
+        if (!p || !p.id || p.status !== 'available' || !(+p.price > 0)) return;
+        const opts = (p.options || []).filter(o => o && o.name);
+        const optPrice = {}; opts.forEach(o => { if (+o.price > 0) optPrice[o.name] = +o.price; });
+        ITEMS[p.id] = { name: p.name, price: +p.price, ship: true, options: opts.length ? opts.map(o => o.name) : undefined, optPrice };
+      });
+      loaded = list.length > 0; badge(); return list;
+    });
+  function priceOf(x) { const it = ITEMS[x.id]; if (!it) return 0; return (it.optPrice && it.optPrice[x.option]) || it.price; }
   const FREE_OVER = 100, FLAT = 6;
 
-  function get() { try { return (JSON.parse(localStorage.getItem(KEY)) || []).filter(x => ITEMS[x.id]); } catch (e) { return []; } }
+  function get() { try { const c = JSON.parse(localStorage.getItem(KEY)) || []; return loaded ? c.filter(x => ITEMS[x.id]) : c; } catch (e) { return []; } }
   function set(c) { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} badge(); }
   function count() { return get().reduce((a, x) => a + x.qty, 0); }
   function badge() { document.querySelectorAll('[data-cart-count]').forEach(e => { e.textContent = count(); }); }
   function totals(c = get()) {
     const sub = c.reduce((a, x) => a + priceOf(x) * x.qty, 0);
-    const gear = c.filter(x => ITEMS[x.id].ship).reduce((a, x) => a + priceOf(x) * x.qty, 0);
+    const gear = c.filter(x => ITEMS[x.id] && ITEMS[x.id].ship).reduce((a, x) => a + priceOf(x) * x.qty, 0);
     const ship = gear ? (gear >= FREE_OVER ? 0 : FLAT) : 0;
     return { sub, gear, ship, total: sub + ship, hasGear: gear > 0 };
   }
@@ -91,6 +94,6 @@
     location.href = j.url;
   }
   function clear() { set([]); clearLogo(); }
-  window.MOCart = { ITEMS, FREE_OVER, FLAT, priceOf, get, add, setQty, totals, checkout, clear, badge, logo, clearLogo, uploadLogo };
+  window.MOCart = { ITEMS, ready, FREE_OVER, FLAT, priceOf, get, add, setQty, totals, checkout, clear, badge, logo, clearLogo, uploadLogo };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badge); else badge();
 })();
