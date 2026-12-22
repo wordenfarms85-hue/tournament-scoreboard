@@ -48,7 +48,7 @@
     <div><a href="index.html">Home</a> · <a href="shop.html">Shop</a> · <a href="mailto:mulliganoutfittersco@gmail.com">mulliganoutfittersco@gmail.com</a></div>
   </div>
 </footer>
-<script src="cart.js?v=202612211848"></script>
+<script src="cart.js?v=202612221650"></script>
 <script>
 const money = n => '$' + n.toFixed(n % 1 ? 2 : 0);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -59,10 +59,10 @@ function draw() {
     document.getElementById('summary').innerHTML = ''; return;
   }
   document.getElementById('lines').innerHTML = c.map((x, i) => { const it = MOCart.ITEMS[x.id]; return `<div class="line">
-    <div><b>${esc(it.name)}</b>${x.option ? `<div class="note">${esc(x.option)}</div>` : ''}<div class="note">${money(it.price)} each</div></div>
+    <div><b>${esc(it.name)}</b>${x.option ? `<div class="note">${esc(x.option)}</div>` : ''}<div class="note">${money(MOCart.priceOf(x))} each</div></div>
     <div class="qty"><button aria-label="One less" onclick="MOCart.setQty(${i}, ${x.qty - 1}); draw()">−</button><span>${x.qty}</span>
       <button aria-label="One more" onclick="MOCart.setQty(${i}, ${x.qty + 1}); draw()">+</button></div>
-    <div style="text-align:right;font-weight:700;min-width:70px">${money(it.price * x.qty)}</div></div>`; }).join('');
+    <div style="text-align:right;font-weight:700;min-width:70px">${money(MOCart.priceOf(x) * x.qty)}</div></div>`; }).join('');
   const shipLine = t.hasGear ? `<div class="sum"><span>Shipping${t.ship ? ` <span class="note">(free over $${MOCart.FREE_OVER} in hats and patches; $${(MOCart.FREE_OVER - t.gear).toFixed(0)} to go)</span>` : ''}</span><span>${t.ship ? money(t.ship) : 'Free'}</span></div>` : '';
   document.getElementById('summary').innerHTML = `<div class="sum"><span>Subtotal</span><span>${money(t.sub)}</span></div>${shipLine}
     <div class="sum total"><span>Total</span><span>${money(t.total)}</span></div>

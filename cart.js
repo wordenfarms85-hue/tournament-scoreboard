@@ -12,7 +12,13 @@
     fore750: { name: 'Foretally scoring + our hole boards (1 event)', price: 750 },
     fore400: { name: 'Foretally scoring + boards on your screens (1 event)', price: 400 },
     league: { name: 'Foretally league season', price: 150 },
+    marker: { name: 'Custom Ball Marker', price: 12, ship: true, options: ['3D printed', 'Engraved wood'], optPrice: { '3D printed': 12, 'Engraved wood': 15 } },
+    divot: { name: 'Divot Tool + Magnetic Ball Marker', price: 15, ship: true },
+    bagtag: { name: 'Engraved Leatherette Bag Tag', price: 18, ship: true },
+    tees: { name: 'Personalized 3D Printed Tees (10-pack)', price: 12, ship: true },
+    giftset: { name: 'Golfer Gift Set (marker, divot tool, bag tag)', price: 39, ship: true },
   };
+  function priceOf(x) { const it = ITEMS[x.id]; return (it.optPrice && it.optPrice[x.option]) || it.price; }
   const FREE_OVER = 100, FLAT = 6;
 
   function get() { try { return (JSON.parse(localStorage.getItem(KEY)) || []).filter(x => ITEMS[x.id]); } catch (e) { return []; } }
@@ -20,8 +26,8 @@
   function count() { return get().reduce((a, x) => a + x.qty, 0); }
   function badge() { document.querySelectorAll('[data-cart-count]').forEach(e => { e.textContent = count(); }); }
   function totals(c = get()) {
-    const sub = c.reduce((a, x) => a + ITEMS[x.id].price * x.qty, 0);
-    const gear = c.filter(x => ITEMS[x.id].ship).reduce((a, x) => a + ITEMS[x.id].price * x.qty, 0);
+    const sub = c.reduce((a, x) => a + priceOf(x) * x.qty, 0);
+    const gear = c.filter(x => ITEMS[x.id].ship).reduce((a, x) => a + priceOf(x) * x.qty, 0);
     const ship = gear ? (gear >= FREE_OVER ? 0 : FLAT) : 0;
     return { sub, gear, ship, total: sub + ship, hasGear: gear > 0 };
   }
@@ -59,6 +65,6 @@
     location.href = j.url;
   }
   function clear() { set([]); }
-  window.MOCart = { ITEMS, FREE_OVER, FLAT, get, add, setQty, totals, checkout, clear, badge };
+  window.MOCart = { ITEMS, FREE_OVER, FLAT, priceOf, get, add, setQty, totals, checkout, clear, badge };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badge); else badge();
 })();
