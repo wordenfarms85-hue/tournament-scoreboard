@@ -18,11 +18,12 @@
       <a href="index.html#apparel">Apparel</a>
       <a href="foretally.html">Foretally scoring</a>
       <a href="shop.html">Shop</a>
-      <a class="btn gold" href="https://www.etsy.com/shop/Mulliganoutfittersus">Shop on Etsy</a>
+      <a class="btn gold" href="cart.html">Cart (<span data-cart-count>0</span>)</a>
     </nav>
   </div>
 </header>
 
+<div id="thanks" style="display:none;background:#c9a24a;color:#1a1405;font-weight:700;text-align:center;padding:14px 20px">Thanks for your order! A receipt is on its way. Ordered a custom patch? Email your logo to mulliganoutfittersco@gmail.com.</div>
 <section class="hero" style="padding:44px 0 52px">
   <div class="wrap">
     <div class="copy">
@@ -41,19 +42,25 @@
 <section id="apparel">
   <div class="wrap">
     <h2>Hats &amp; patches</h2>
-    <p class="lead">Laser-engraved leatherette, leather or printed patches. Checkout and shipping go through our Etsy shop.</p>
+    <p class="lead">Laser-engraved leatherette, leather or printed patches. Free shipping on orders over $100. After you order, email your logo to mulliganoutfittersco@gmail.com.</p>
     <div class="grid3">
       <div class="card"><svg viewBox="0 0 200 140" aria-hidden="true" style="width:100%;height:150px;background:#e9e1cc;border-radius:12px"><path d="M40 92c0-34 26-58 60-58s60 24 60 58z" fill="#8c8f86"/><path d="M100 34c34 0 60 24 60 58h-60z" fill="#f3f1ea"/><path d="M36 92h128c10 0 14 8 6 12-30 12-110 12-140 0-8-4-4-12 6-12z" fill="#6f7268"/><rect x="74" y="56" width="52" height="30" rx="6" fill="#b88a56" stroke="#7a5630" stroke-width="2"/><path d="M82 66c8-6 14 4 22-2s14 4 16 0M82 76c8-6 14 4 22-2s14 4 16 0" fill="none" stroke="#7a5630" stroke-width="1.6"/></svg>
         <h3>Custom Patch Trucker Hat</h3>
         <p>Trucker hat with a laser-engraved leatherette, leather or printed logo patch.</p>
-        <div class="price">$30</div><div class="note">Free shipping</div>
-        <a class="btn dark" href="https://www.etsy.com/listing/4635549618/custom-patch-trucker-hat-laser-engraved">Buy on Etsy</a>
+        <div class="price">$30</div><div class="note">Free shipping over $100</div>
+        <label class="note" for="opt-hat" style="margin:0">Patch</label>
+        <select id="opt-hat" style="padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit"><option>Leatherette patch</option><option>Leather patch</option><option>Printed patch</option></select>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('hat', document.getElementById('opt-hat').value)">Add to cart</button>
+        <a class="note" href="https://www.etsy.com/listing/4635549618/custom-patch-trucker-hat-laser-engraved">or buy on Etsy</a>
       </div>
       <div class="card"><svg viewBox="0 0 200 140" aria-hidden="true" style="width:100%;height:150px;background:#e9e1cc;border-radius:12px"><rect x="46" y="32" width="108" height="76" rx="14" fill="#8a5a33" stroke="#5e3b1f" stroke-width="3"/><rect x="54" y="40" width="92" height="60" rx="9" fill="none" stroke="#c99a6a" stroke-width="1.5" stroke-dasharray="4 3"/><g fill="none" stroke="#d6b089" stroke-width="1.8"><path d="M62 82c12-14 26-16 38-10s24 4 36-8"/><path d="M62 70c12-12 24-14 36-8s22 2 34-8"/><path d="M66 58c10-8 20-10 30-6s18 2 26-6"/></g></svg>
         <h3>Custom Patch</h3>
         <p>Personalized logo patch for hats, in laser-engraved leatherette, leather or print.</p>
-        <div class="price">$10</div><div class="note">Free shipping</div>
-        <a class="btn dark" href="https://www.etsy.com/listing/4635535707/custom-patch-laser-engraved-leatherette">Buy on Etsy</a>
+        <div class="price">$10</div><div class="note">Free shipping over $100</div>
+        <label class="note" for="opt-patch" style="margin:0">Patch</label>
+        <select id="opt-patch" style="padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit"><option>Leatherette patch</option><option>Leather patch</option><option>Printed patch</option></select>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('patch', document.getElementById('opt-patch').value)">Add to cart</button>
+        <a class="note" href="https://www.etsy.com/listing/4635535707/custom-patch-laser-engraved-leatherette">or buy on Etsy</a>
       </div>
       <div class="card" style="justify-content:center;text-align:center;background:var(--forest);color:var(--cream);border:0">
         <img src="assets/mo-crest.svg" alt="" style="width:110px;margin:0 auto">
@@ -68,16 +75,16 @@
 <section id="scoring" class="white">
   <div class="wrap">
     <h2>Tournament scoring</h2>
-    <p class="lead">Foretally live scoring for your event or league. Pay here, and we set up your event and email you the code and PIN within a day. <a href="foretally.html">How it works</a></p>
+    <p class="lead">Foretally live scoring for your event or league. Check out here, and we set up your event and email you the code and PIN within a day. <a href="foretally.html">How it works</a></p>
     <div class="grid2">
       <div class="card"><h3>Live scoring</h3><p>Phone scoring, live leaderboard, cart-sign QR codes, cross-scoring, skins, mulligans and hole prizes for one event.</p>
-        <div class="price">$99 <span class="note">/ event</span></div><a class="btn dark" href="https://buy.stripe.com/fZubJ1b2k7VMdZff6scjS00">Buy</a></div>
+        <div class="price">$99 <span class="note">/ event</span></div><button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('fore99')">Add to cart</button></div>
       <div class="card" style="border:3px solid var(--gold)"><h3>Scoring + our hole boards</h3><p>Everything in live scoring plus tee-box screens set up and taken down by us, with sponsor slides on every hole.</p>
-        <div class="price">$750 <span class="note">/ event</span></div><a class="btn dark" href="https://buy.stripe.com/aFa6oH5I0dg65sJ2jGcjS01">Buy</a></div>
+        <div class="price">$750 <span class="note">/ event</span></div><button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('fore750')">Add to cart</button></div>
       <div class="card"><h3>Scoring + boards on your screens</h3><p>Everything in live scoring plus the board software set up on your own tablets or TVs.</p>
-        <div class="price">$400 <span class="note">/ event</span></div><a class="btn dark" href="https://buy.stripe.com/6oU6oHfiA6RI3kB8I4cjS02">Buy</a></div>
+        <div class="price">$400 <span class="note">/ event</span></div><button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('fore400')">Add to cart</button></div>
       <div class="card"><h3>League season</h3><p>Weekly league with A–D matchups, tracked handicaps, three scoring formats and season standings.</p>
-        <div class="price">$150 <span class="note">/ season</span></div><a class="btn dark" href="https://buy.stripe.com/eVq6oH1rKfoef3j9M8cjS03">Buy</a></div>
+        <div class="price">$150 <span class="note">/ season</span></div><button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('league')">Add to cart</button></div>
     </div>
     <p class="note" style="margin-top:18px">Just playing with buddies? <a href="free.html">Start a free casual round</a>: up to 4 teams, one day.</p>
   </div>
@@ -120,5 +127,9 @@
     <div><a href="index.html">Home</a> · <a href="foretally.html">Foretally</a> · <a href="mailto:mulliganoutfittersco@gmail.com">mulliganoutfittersco@gmail.com</a></div>
   </div>
 </footer>
+<script src="cart.js?v=202612211800"></script>
+<script>
+if (new URLSearchParams(location.search).get('order') === 'success') { MOCart.clear(); document.getElementById('thanks').style.display = ''; }
+</script>
 </body>
 </html>
