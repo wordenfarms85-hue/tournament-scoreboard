@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
-<link rel="stylesheet" href="style.css?v=202612221125">
+<link rel="stylesheet" href="style.css?v=202612221351">
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="events.html">Home</a></header>
@@ -153,10 +153,10 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612221125"></script>
-<script src="brand.js?v=202612221125"></script>
-<script src="courses.js?v=202612221125"></script>
-<script src="common.js?v=202612221125"></script>
+<script src="config.js?v=202612221351"></script>
+<script src="brand.js?v=202612221351"></script>
+<script src="courses.js?v=202612221351"></script>
+<script src="common.js?v=202612221351"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -302,7 +302,7 @@ function applyPlan(plan) {
   pc.innerHTML = free ? `<h2>Free event</h2>
     <div style="color:var(--muted)">Free for casual rounds: up to ${FREE_TEAMS} teams, one day, phone scoring, live leaderboard and skins.
     Hole boards, sponsors, mulligan sales, hole prizes, cross-scoring and multi-day events come with paid events.</div>
-    <div class="btns" style="margin-top:10px"><a class="btn" href="https://buy.stripe.com/fZubJ1b2k7VMdZff6scjS00?client_reference_id=${encodeURIComponent(EVENT)}" target="_blank">Upgrade – $99</a>
+    <div class="btns" style="margin-top:10px"><a class="btn" href="https://buy.stripe.com/7sYcN5eew8ZQaN30bycjS04?client_reference_id=${encodeURIComponent(EVENT)}" target="_blank">Upgrade – $149</a>
     <a class="btn ghost" href="https://buy.stripe.com/6oU6oHfiA6RI3kB8I4cjS02?client_reference_id=${encodeURIComponent(EVENT)}" target="_blank">With boards on your screens – $400</a>
     <a class="btn ghost" href="https://buy.stripe.com/aFa6oH5I0dg65sJ2jGcjS01?client_reference_id=${encodeURIComponent(EVENT)}" target="_blank">With our boards – $750</a>
     <a class="btn ghost" href="foretally.html#pricing" target="_blank">See pricing</a></div>

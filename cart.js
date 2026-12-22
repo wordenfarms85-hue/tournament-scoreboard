@@ -11,7 +11,8 @@
   const ITEMS = {
     hat: { name: 'Custom Patch Trucker Hat', price: 30, ship: true, options: PATCH },
     patch: { name: 'Custom Patch', price: 10, ship: true, options: PATCH },
-    fore99: { name: 'Foretally live scoring (1 event)', price: 99 },
+    fore99: { name: 'Foretally live scoring (1 event)', price: 149 },
+    course: { name: 'Foretally course plan (1 year)', price: 499 },
     fore750: { name: 'Foretally scoring + our hole boards (1 event)', price: 750 },
     fore400: { name: 'Foretally scoring + boards on your screens (1 event)', price: 400 },
     league: { name: 'Foretally league season', price: 150 },
@@ -76,8 +77,8 @@
     let j = {}; try { j = await r.json(); } catch (e) {}
     if (r.status === 503) {
       // Cart checkout not switched on yet: a single scoring package still goes to its own Stripe page
-      const LINKS = { fore99: 'https://buy.stripe.com/fZubJ1b2k7VMdZff6scjS00', fore750: 'https://buy.stripe.com/aFa6oH5I0dg65sJ2jGcjS01',
-        fore400: 'https://buy.stripe.com/6oU6oHfiA6RI3kB8I4cjS02', league: 'https://buy.stripe.com/eVq6oH1rKfoef3j9M8cjS03' };
+      const LINKS = { fore99: 'https://buy.stripe.com/7sYcN5eew8ZQaN30bycjS04', fore750: 'https://buy.stripe.com/aFa6oH5I0dg65sJ2jGcjS01',
+        fore400: 'https://buy.stripe.com/6oU6oHfiA6RI3kB8I4cjS02', league: 'https://buy.stripe.com/eVq6oH1rKfoef3j9M8cjS03', course: 'https://buy.stripe.com/eVq14n1rKeka08pbUgcjS05' };
       if (c.length === 1 && c[0].qty === 1 && LINKS[c[0].id]) { location.href = LINKS[c[0].id]; return; }
       throw new Error('Online checkout for this cart opens soon. Hats and patches can be bought on our Etsy shop right now, or email mulliganoutfittersco@gmail.com and we\'ll send you an invoice.');
     }
