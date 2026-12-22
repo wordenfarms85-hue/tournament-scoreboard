@@ -31,7 +31,8 @@
       <h1>Shop Mulligan Outfitters</h1>
       <p>Custom patch hats, golf accessories, tournament scoring and tee-box boards, out of Burlington, Colorado.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <a class="btn line" href="#apparel">Hats &amp; patches</a>
+        <a class="btn line" href="#apparel">Hats &amp; towels</a>
+        <a class="btn line" href="#swag">Mulligan swag</a>
         <a class="btn line" href="#accessories">Accessories</a>
         <a class="btn line" href="#scoring">Tournament scoring</a>
         <a class="btn line" href="#kits">Board kits</a>
@@ -42,7 +43,7 @@
 
 <section id="apparel">
   <div class="wrap">
-    <h2>Hats &amp; patches</h2>
+    <h2>Hats, towels &amp; patches</h2>
     <p class="lead">Laser-engraved leatherette, leather or printed patches. Free shipping on orders over $100. After you order, email your logo to mulliganoutfittersco@gmail.com.</p>
     <div class="grid3">
       <div class="card"><svg viewBox="0 0 200 140" aria-hidden="true" style="width:100%;height:150px;background:#e9e1cc;border-radius:12px"><path d="M40 92c0-34 26-58 60-58s60 24 60 58z" fill="#8c8f86"/><path d="M100 34c34 0 60 24 60 58h-60z" fill="#f3f1ea"/><path d="M36 92h128c10 0 14 8 6 12-30 12-110 12-140 0-8-4-4-12 6-12z" fill="#6f7268"/><rect x="74" y="56" width="52" height="30" rx="6" fill="#b88a56" stroke="#7a5630" stroke-width="2"/><path d="M82 66c8-6 14 4 22-2s14 4 16 0M82 76c8-6 14 4 22-2s14 4 16 0" fill="none" stroke="#7a5630" stroke-width="1.6"/></svg>
@@ -63,11 +64,52 @@
         <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('patch', document.getElementById('opt-patch').value)">Add to cart</button>
         <a class="note" href="https://www.etsy.com/listing/4635535707/custom-patch-laser-engraved-leatherette">or buy on Etsy</a>
       </div>
+      <div class="card"><svg viewBox="0 0 200 140" aria-hidden="true" style="width:100%;height:150px;background:#e9e1cc;border-radius:12px"><circle cx="100" cy="22" r="9" fill="none" stroke="#6f7268" stroke-width="4"/><path d="M66 34h68l6 92H60z" fill="#2f4a3a"/><path d="M62 110h76" stroke="#24392d" stroke-width="3"/><rect x="80" y="50" width="40" height="28" rx="5" fill="#b88a56" stroke="#7a5630" stroke-width="2"/></svg>
+        <h3>Leather Patch Golf Towel</h3>
+        <p>Heavy cotton golf towel with a clip, finished with a laser-engraved leatherette or leather patch with your logo, initials or name.</p>
+        <div class="price">$28</div><div class="note">Free shipping over $100</div>
+        <label class="note" for="opt-towel" style="margin:0">Patch</label>
+        <select id="opt-towel" style="padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit"><option>Leatherette patch</option><option>Leather patch</option></select>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('towel', document.getElementById('opt-towel').value)">Add to cart</button>
+      </div>
       <div class="card" style="justify-content:center;text-align:center;background:var(--forest);color:var(--cream);border:0">
         <img src="assets/mo-crest.svg" alt="" style="width:110px;margin:0 auto">
         <h3>The Field, Contour &amp; Harvest Series</h3>
         <p style="color:#e7dfca">New designs are added to the Etsy shop as they're ready.</p>
         <a class="btn gold" style="align-self:center" href="https://www.etsy.com/shop/Mulliganoutfittersus">See the Etsy shop</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="swag">
+  <div class="wrap">
+    <h2>Mulligan Outfitters swag</h2>
+    <p class="lead">Rep the brand. Every piece carries the Mulligan Outfitters crest, ready to go, no personalization needed.</p>
+    <div class="grid3">
+      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
+        <h3>Mulligan Crest Hat</h3>
+        <p>Trucker hat with the Mulligan Outfitters crest on a laser-engraved leatherette patch.</p>
+        <div class="price">$30</div><div class="note">Free shipping over $100</div>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swaghat')">Add to cart</button>
+      </div>
+      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
+        <h3>Mulligan Crest Golf Towel</h3>
+        <p>Cotton golf towel with a clip and a leatherette crest patch.</p>
+        <div class="price">$26</div><div class="note">Free shipping over $100</div>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagtowel')">Add to cart</button>
+      </div>
+      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
+        <h3>Mulligan Crest Ball Marker</h3>
+        <p>Engraved ball marker with the Mulligan Outfitters crest.</p>
+        <div class="price">$10</div><div class="note">Free shipping over $100</div>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagmarker')">Add to cart</button>
+      </div>
+      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
+        <h3>Mulligan Crest Bag Tag</h3>
+        <p>Engraved leatherette bag tag with the crest on the front. Add your name on the back at checkout if you like.</p>
+        <div class="price">$16</div><div class="note">Free shipping over $100</div>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagtag')">Add to cart</button>
       </div>
     </div>
   </div>
@@ -197,7 +239,7 @@
     <div><a href="index.html">Home</a> · <a href="foretally.html">Foretally</a> · <a href="mailto:mulliganoutfittersco@gmail.com">mulliganoutfittersco@gmail.com</a></div>
   </div>
 </footer>
-<script src="cart.js?v=202612221400"></script>
+<script src="cart.js?v=202612221410"></script>
 <script>
 if (new URLSearchParams(location.search).get('order') === 'success') { MOCart.clear(); document.getElementById('thanks').style.display = ''; }
 function logoShow(msg, err) {

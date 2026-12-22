@@ -19,6 +19,11 @@
     marker: { name: 'Custom Ball Marker', price: 12, ship: true, options: ['3D printed', 'Engraved wood'], optPrice: { '3D printed': 12, 'Engraved wood': 15 } },
     divot: { name: 'Divot Tool and Ball Marker', price: 15, ship: true },
     bagtag: { name: 'Engraved Leatherette Bag Tag', price: 18, ship: true },
+    towel: { name: 'Leather Patch Golf Towel', price: 28, ship: true, options: ['Leatherette patch', 'Leather patch'] },
+    swaghat: { name: 'Mulligan Crest Hat', price: 30, ship: true },
+    swagtowel: { name: 'Mulligan Crest Golf Towel', price: 26, ship: true },
+    swagmarker: { name: 'Mulligan Crest Ball Marker', price: 10, ship: true },
+    swagtag: { name: 'Mulligan Crest Bag Tag', price: 16, ship: true },
     giftset: { name: 'Golfer Gift Set (marker, divot tool, bag tag)', price: 39, ship: true },
   };
   function priceOf(x) { const it = ITEMS[x.id]; return (it.optPrice && it.optPrice[x.option]) || it.price; }
