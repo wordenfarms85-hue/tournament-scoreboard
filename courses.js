@@ -23,8 +23,17 @@ async function courseInfo(ref) {
     if (!c) return null;
     const tee = (c.tees || []).find(t => t.name === ref.tee) || (c.tees || [])[0] || null;
     return { id: c.id, name: c.name, holes: c.holes, tee: tee ? tee.name : '', yards: tee ? tee.yards : null,
-      rating: tee ? tee.rating : null, slope: tee ? tee.slope : null, si: c.si, pars: c.pars, verified: c.verified };
+      rating: tee ? tee.rating : null, slope: tee ? tee.slope : null, si: c.si, pars: c.pars, verified: c.verified,
+      greens: Array.from({ length: 18 }, (_, i) => { const g = c.greens || []; return g[i] || (c.holes == 9 ? g[i % 9] : null) || null; }) };
   } catch (e) { return null; }
+}
+function greenFor(info, hole) { return info && info.greens ? info.greens[hole - 1] || null : null; }
+// distance in yards between two {lat,lng}
+function yardsBetween(a, b) {
+  const R = 6371008.8, r = x => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h)) * 1.0936133;
 }
 function yds(info, hole) { return info && info.yards && info.yards[hole - 1] ? info.yards[hole - 1] : null; }
 
@@ -111,6 +120,69 @@ function mountCourseSearch(el, onAdded) {
   q.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); run(); } });
 }
 
+// ---------- tap-to-place green map (Leaflet + Esri satellite) ----------
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet';
+    css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+    const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+    js.onload = res; js.onerror = () => rej(new Error('Map would not load')); document.head.appendChild(js);
+  });
+}
+async function openGreenMap(box, c, done) {
+  const n = c.holes == 9 ? 9 : 18;
+  c.greens = Array.from({ length: n }, (_, i) => (c.greens || [])[i] || null);
+  let hole = (c.greens.findIndex(g => !g) + 1) || 1;
+  box.innerHTML = `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <b>Tap the middle of the green for hole</b> <select data-m="hole">${Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select>
+      <input data-m="find" placeholder="Find the course (name, town)" style="flex:1;min-width:160px"><button class="ghost sm" data-m="go">Find</button>
+      <button class="ghost sm" data-m="me">My location</button></div>
+    <div data-m="map" style="height:420px;border-radius:8px;margin-top:8px;background:#203"></div>
+    <div class="note" data-m="note" style="margin-top:6px">Zoom in close. Tap a green to set it; it jumps to the next hole. Tap again to move it.</div>
+    <div class="btns" style="margin-top:6px"><button class="sm" data-m="done">Done</button><button class="ghost sm" data-m="clear">Clear this hole</button></div>
+    <div style="font-size:11px;color:var(--muted)">Imagery © Esri, Maxar, Earthstar Geographics</div></div>`;
+  const q = s => box.querySelector(`[data-m="${s}"]`);
+  q('find').value = [c.name, c.city, c.state].filter(Boolean).join(', ');
+  try { await loadLeaflet(); } catch (err) { q('note').textContent = err.message; return; }
+  const map = L.map(q('map'), { zoomControl: true, maxZoom: 20 });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19 }).addTo(map);
+  const marks = [];
+  const icon = (i, on) => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+    html: `<div style="width:26px;height:26px;border-radius:50%;background:${on ? '#f0d58a' : '#1f4d36'};color:${on ? '#1c1600' : '#fff'};border:2px solid #fff;font:700 12px sans-serif;display:flex;align-items:center;justify-content:center">${i + 1}</div>` });
+  function drawMarks() {
+    marks.forEach(m => m && map.removeLayer(m)); marks.length = 0;
+    c.greens.forEach((g, i) => { if (!g) return;
+      const m = L.marker([g.lat, g.lng], { icon: icon(i, i === hole - 1) }).addTo(map);
+      m.on('click', () => { hole = i + 1; q('hole').value = hole; drawMarks(); }); marks[i] = m; });
+    const left = c.greens.filter(g => !g).length;
+    q('note').textContent = left ? `Hole ${hole}: tap its green. ${left} left to set.` : 'All greens set. Tap Done, then Save course.';
+  }
+  const set = c.greens.filter(Boolean);
+  if (set.length) map.fitBounds(L.latLngBounds(set.map(g => [g.lat, g.lng])).pad(0.2)); else map.setView([39.5, -98.5], 4);
+  async function find() {
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q('find').value));
+      const j = await r.json();
+      if (j[0]) map.setView([+j[0].lat, +j[0].lon], 16); else q('note').textContent = 'Not found. Try the town name, or drag the map.';
+    } catch (err) { q('note').textContent = 'Search failed. Drag and zoom the map instead.'; }
+  }
+  if (!set.length) find();
+  q('go').onclick = find;
+  q('me').onclick = () => navigator.geolocation && navigator.geolocation.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 17), () => { q('note').textContent = 'Location not available.'; });
+  q('hole').value = hole;
+  q('hole').onchange = () => { hole = +q('hole').value; drawMarks(); const g = c.greens[hole - 1]; if (g) map.panTo([g.lat, g.lng]); };
+  map.on('click', ev => {
+    c.greens[hole - 1] = { lat: +ev.latlng.lat.toFixed(7), lng: +ev.latlng.lng.toFixed(7) };
+    const next = c.greens.findIndex((g, i) => !g && i >= hole) ; hole = next >= 0 ? next + 1 : Math.min(n, hole + 1);
+    q('hole').value = hole; drawMarks();
+  });
+  q('clear').onclick = () => { c.greens[hole - 1] = null; drawMarks(); };
+  q('done').onclick = () => { map.remove(); box.innerHTML = ''; done(); };
+  drawMarks();
+}
+
 function mountCoursePicker(el, opts) {
   let courses = [], editing = null;
   const e = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -189,6 +261,10 @@ function mountCoursePicker(el, opts) {
         <button class="danger sm" data-rm="${ti}">Remove tee</button></div>`).join('')}
       <div class="btns" style="margin-top:6px"><button class="ghost sm" data-c="addtee">+ Add tee</button>
         ${c.holes == 9 ? '<button class="ghost sm" data-c="copy">Copy front nine to back</button>' : ''}</div>
+      <div style="margin-top:12px;font-size:12px;color:var(--muted)">Green locations (for GPS yards on players' phones)</div>
+      <div class="btns" style="margin-top:4px"><button class="ghost sm" data-c="greens">${(c.greens || []).filter(Boolean).length ? 'Edit' : 'Set'} green locations on the map</button>
+        <span class="note" style="align-self:center">${(c.greens || []).slice(0, c.holes == 9 ? 9 : 18).filter(Boolean).length} of ${c.holes == 9 ? 9 : 18} set</span></div>
+      <div data-c="greenmap"></div>
       <label>Source / notes</label><input data-f="source" value="${e(c.source)}">
       <label style="margin-top:8px"><input type="checkbox" data-f="verified" ${c.verified ? 'checked' : ''}>Checked against the club's scorecard</label>
       <div class="btns" style="margin-top:10px"><button data-c="save">Save course</button><button class="ghost" data-c="cancel">Cancel</button></div>
@@ -200,11 +276,13 @@ function mountCoursePicker(el, opts) {
     if (cp) cp.onclick = () => { read(); for (let i = 0; i < 9; i++) { c.pars[i + 9] = c.pars[i]; c.tees.forEach(t => t.yards[i + 9] = t.yards[i]);
       if (!c.si[i + 9] || c.si[i + 9] === c.si[i]) c.si[i + 9] = Math.min(18, c.si[i] * 2 > 18 ? c.si[i] + 1 : c.si[i] * 2); } drawEditor(); };
     q('[data-f="holes"]').onchange = () => { read(); drawEditor(); };
+    q('[data-c="greens"]').onclick = () => { read(); openGreenMap(q('[data-c="greenmap"]'), c, () => drawEditor()); };
     q('[data-c="cancel"]').onclick = () => { editing = null; draw(); };
     q('[data-c="save"]').onclick = async () => {
       read();
       const body = { ...c, pars: c.pars.map(Number), si: c.si.map(Number),
-        tees: c.tees.filter(t => t.name).map(t => ({ name: t.name, rating: +t.rating || null, slope: +t.slope || null, yards: t.yards.map(v => +v || null) })) };
+        tees: c.tees.filter(t => t.name).map(t => ({ name: t.name, rating: +t.rating || null, slope: +t.slope || null, yards: t.yards.map(v => +v || null) })),
+        greens: Array.from({ length: c.holes == 9 ? 9 : 18 }, (_, i) => (c.greens || [])[i] || null) };
       if (body.pars.some(p => p < 3 || p > 6)) return msg('Pars must be 3–6', true);
       if (new Set(body.si).size !== 18 || body.si.some(x => x < 1 || x > 18)) return msg('Handicaps need each number 1–18 once', true);
       try {

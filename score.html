@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Enter Scores</title>
-<link rel="stylesheet" href="style.css?v=202612211847">
+<link rel="stylesheet" href="style.css?v=202612220016">
 <style>
   .tabs { display: flex; gap: 6px; margin-top: 12px; }
   .tabs button { flex: 1; background: #0f1813; color: var(--text); border: 1px solid var(--line); font-size: 14px; padding: 10px 6px; }
@@ -33,6 +33,7 @@
   <div class="card" id="entry" style="display:none">
     <div class="namebar" id="teamLine"></div>
     <h2 style="text-align:center;margin-top:8px" id="holeTitle">Hole 1 · Par 4</h2>
+    <div id="gpsLine" style="text-align:center;margin:-4px 0 8px;min-height:20px"></div>
     <div class="stepper">
       <button class="ghost" onclick="bump(-1)">−</button>
       <div class="big" id="strokes">4</div>
@@ -65,10 +66,10 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js?v=202612211847"></script>
-<script src="brand.js?v=202612211847"></script>
-<script src="courses.js?v=202612211847"></script>
-<script src="common.js?v=202612211847"></script>
+<script src="config.js?v=202612220016"></script>
+<script src="brand.js?v=202612220016"></script>
+<script src="courses.js?v=202612220016"></script>
+<script src="common.js?v=202612220016"></script>
 <script>
 let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
 let hole = null, strokes = 4, rnd = null;
@@ -116,6 +117,35 @@ function setHole(h) {
   strokes = (t && myEntry(t, h)) || S.event.pars[h - 1];
   drawEntry(); drawGrid();
 }
+// ---------- GPS yards to the center of the green ----------
+const GPS = { on: false, pos: null, acc: null, watch: null, err: '' };
+function gpsStart() {
+  if (!navigator.geolocation) { GPS.err = 'This phone has no GPS in the browser'; drawGps(); return; }
+  GPS.on = true; GPS.err = ''; try { localStorage.setItem('gpsOn', '1'); } catch (e) {}
+  if (GPS.watch !== null) navigator.geolocation.clearWatch(GPS.watch);
+  GPS.watch = navigator.geolocation.watchPosition(p => {
+    GPS.pos = { lat: p.coords.latitude, lng: p.coords.longitude }; GPS.acc = p.coords.accuracy; GPS.err = ''; drawGps();
+  }, err => { GPS.err = err.code === 1 ? 'Location is blocked. Allow location for this site in your browser settings.' : 'Can\'t get a GPS fix right now.'; drawGps(); },
+  { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+  drawGps();
+}
+function gpsStop() { if (GPS.watch !== null) navigator.geolocation.clearWatch(GPS.watch); GPS.watch = null; GPS.on = false; GPS.pos = null; try { localStorage.removeItem('gpsOn'); } catch (e) {} drawGps(); }
+function drawGps() {
+  const el = $('gpsLine'); if (!el) return;
+  const g = hole ? greenFor(S && S.event.course, hole) : null;
+  if (!g) { el.innerHTML = ''; return; }
+  if (!GPS.on) { el.innerHTML = '<button class="ghost sm" onclick="gpsStart()">📍 Yards to green</button>'; return; }
+  if (GPS.err) { el.innerHTML = `<small style="color:var(--muted)">${esc(GPS.err)}</small>`; return; }
+  if (!GPS.pos) { el.innerHTML = '<small style="color:var(--muted)">Finding you…</small>'; return; }
+  const d = Math.round(yardsBetween(GPS.pos, g));
+  el.innerHTML = d > 800 ? `<small style="color:var(--muted)">Not near hole ${hole} yet</small> <button class="ghost sm" onclick="gpsStop()">GPS off</button>`
+    : `<span style="font-size:30px;font-weight:900;color:var(--gold)">${d}</span> <span>yds to center</span>${GPS.acc > 12 ? ` <small style="color:var(--muted)">±${Math.round(GPS.acc * 1.094)}</small>` : ''}
+       <button class="ghost sm" style="margin-left:6px" onclick="gpsStop()">Off</button>`;
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && GPS.watch !== null) { navigator.geolocation.clearWatch(GPS.watch); GPS.watch = null; }
+  else if (!document.hidden && GPS.on && GPS.watch === null) gpsStart(); });
+try { if (localStorage.getItem('gpsOn')) setTimeout(gpsStart, 500); } catch (e) {}
+
 function bump(d) { strokes = Math.max(1, Math.min(15, strokes + d)); drawEntry(); }
 
 function drawEntry() {
@@ -126,6 +156,7 @@ function drawEntry() {
   const yd = yds(S.event.course, hole);
   $('holeTitle').textContent = (S.event.rounds > 1 ? `Round ${curRound()} · ` : '') + `Hole ${hole} · Par ${par}` + (yd ? ` · ${yd} yds` : '');
   $('strokes').textContent = strokes;
+  drawGps();
   const d = strokes - par;
   const names = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie', '0': 'Par', '1': 'Bogey', '2': 'Double bogey' };
   $('relLine').textContent = strokes === 1 ? 'Hole in one!' : names[d] || (d > 0 ? '+' + d : d);
