@@ -85,31 +85,41 @@
 <section id="swag">
   <div class="wrap">
     <h2>Mulligan Outfitters swag</h2>
-    <p class="lead">Rep the brand. Every piece carries the Mulligan Outfitters crest, ready to go, no personalization needed.</p>
+    <p class="lead">Rep the brand. Our Burlington Contour design maps the plains around home at 4,167 feet, 39.306&deg; N, 102.269&deg; W. Pick the contour in cream or brown, or the Mulligan crest. No personalization needed.</p>
+    <div class="grid2" style="margin-bottom:24px">
+      <figure style="margin:0"><img src="assets/contour-cream.jpg" alt="Burlington Contour design, brown lines on cream" style="width:100%;aspect-ratio:747/713;object-fit:cover;background:#e9e1cc;border-radius:12px"><figcaption class="note" style="margin-top:6px">Burlington Contour, cream</figcaption></figure>
+      <figure style="margin:0"><img src="assets/contour-brown.jpg" alt="Burlington Contour design, cream lines on brown" style="width:100%;aspect-ratio:747/713;object-fit:cover;background:#e9e1cc;border-radius:12px"><figcaption class="note" style="margin-top:6px">Burlington Contour, brown</figcaption></figure>
+    </div>
     <div class="grid3">
-      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
-        <h3>Mulligan Crest Hat</h3>
-        <p>Trucker hat with the Mulligan Outfitters crest on a laser-engraved leatherette patch.</p>
+      <div class="card"><img src="assets/contour-brown.jpg" alt="Burlington Contour design" style="width:100%;aspect-ratio:747/713;object-fit:cover;background:#e9e1cc;border-radius:12px">
+        <h3>Mulligan Hat</h3>
+        <p>Trucker hat with your pick of design laser-engraved on a leatherette patch.</p>
         <div class="price">$30</div><div class="note">Free shipping over $100</div>
-        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swaghat')">Add to cart</button>
+        <label class="note" for="opt-swaghat" style="margin:0">Design</label>
+        <select id="opt-swaghat" style="padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit"><option>Burlington Contour (cream)</option><option>Burlington Contour (brown)</option><option>Mulligan crest</option></select>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swaghat', document.getElementById('opt-swaghat').value)">Add to cart</button>
       </div>
-      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
-        <h3>Mulligan Crest Golf Towel</h3>
-        <p>Cotton golf towel with a clip and a leatherette crest patch.</p>
+      <div class="card"><img src="assets/contour-cream.jpg" alt="Burlington Contour design" style="width:100%;aspect-ratio:747/713;object-fit:cover;background:#e9e1cc;border-radius:12px">
+        <h3>Mulligan Golf Towel</h3>
+        <p>Cotton golf towel with a clip and a leatherette patch in your pick of design.</p>
         <div class="price">$26</div><div class="note">Free shipping over $100</div>
-        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagtowel')">Add to cart</button>
+        <label class="note" for="opt-swagtowel" style="margin:0">Design</label>
+        <select id="opt-swagtowel" style="padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit"><option>Burlington Contour (cream)</option><option>Burlington Contour (brown)</option><option>Mulligan crest</option></select>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagtowel', document.getElementById('opt-swagtowel').value)">Add to cart</button>
       </div>
-      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
+      <div class="card"><img src="assets/contour-brown.jpg" alt="Burlington Contour design" style="width:100%;aspect-ratio:747/713;object-fit:cover;background:#e9e1cc;border-radius:12px">
+        <h3>Mulligan Bag Tag</h3>
+        <p>Engraved leatherette bag tag in your pick of design. Add your name for the back at checkout if you like.</p>
+        <div class="price">$16</div><div class="note">Free shipping over $100</div>
+        <label class="note" for="opt-swagtag" style="margin:0">Design</label>
+        <select id="opt-swagtag" style="padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit"><option>Burlington Contour (cream)</option><option>Burlington Contour (brown)</option><option>Mulligan crest</option></select>
+        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagtag', document.getElementById('opt-swagtag').value)">Add to cart</button>
+      </div>
+      <div class="card"><img src="assets/mo-crest.svg" alt="Mulligan Outfitters crest" style="width:100%;aspect-ratio:747/713;object-fit:contain;background:#1f4d36;border-radius:12px;padding:24px">
         <h3>Mulligan Crest Ball Marker</h3>
         <p>Engraved ball marker with the Mulligan Outfitters crest.</p>
         <div class="price">$10</div><div class="note">Free shipping over $100</div>
         <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagmarker')">Add to cart</button>
-      </div>
-      <div class="card"><img src="assets/mo-crest.svg" alt="" style="width:100%;height:150px;object-fit:contain;background:#1f4d36;border-radius:12px;padding:18px">
-        <h3>Mulligan Crest Bag Tag</h3>
-        <p>Engraved leatherette bag tag with the crest on the front. Add your name on the back at checkout if you like.</p>
-        <div class="price">$16</div><div class="note">Free shipping over $100</div>
-        <button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('swagtag')">Add to cart</button>
       </div>
     </div>
   </div>
@@ -239,7 +249,7 @@
     <div><a href="index.html">Home</a> · <a href="foretally.html">Foretally</a> · <a href="mailto:mulliganoutfittersco@gmail.com">mulliganoutfittersco@gmail.com</a></div>
   </div>
 </footer>
-<script src="cart.js?v=202612221410"></script>
+<script src="cart.js?v=202612221420"></script>
 <script>
 if (new URLSearchParams(location.search).get('order') === 'success') { MOCart.clear(); document.getElementById('thanks').style.display = ''; }
 function logoShow(msg, err) {
