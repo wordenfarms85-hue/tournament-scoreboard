@@ -17,6 +17,6 @@
 document.getElementById('g').innerHTML = Array.from({ length: 18 }, (_, i) =>
   `<iframe src="board.html?hole=${i + 1}&rotate=${7 + (i % 4)}&e=${encodeURIComponent(new URLSearchParams(location.search).get('e') || localStorage.getItem('eventSlug') || '')}" loading="lazy"></iframe>`).join('');
 </script>
-<script src="brand.js?v=202612211552"></script>
+<script src="brand.js?v=202612211724"></script>
 </body>
 </html>

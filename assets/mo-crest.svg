@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <path id="top" d="M30 100a70 70 0 0 1 140 0"/>
+    <path id="bot" d="M24 100a76 76 0 0 0 152 0"/>
+  </defs>
+  <circle cx="100" cy="100" r="96" fill="#1f4d36"/>
+  <circle cx="100" cy="100" r="90" fill="none" stroke="#c9a24a" stroke-width="3"/>
+  <circle cx="100" cy="100" r="56" fill="none" stroke="#c9a24a" stroke-width="2"/>
+  <text font-family="Georgia, 'Playfair Display', serif" font-weight="700" font-size="19" letter-spacing="3" fill="#f3ead7" text-anchor="middle"><textPath href="#top" startOffset="50%">MULLIGAN</textPath></text>
+  <text font-family="Georgia, 'Playfair Display', serif" font-weight="700" font-size="16" letter-spacing="3" fill="#f3ead7" text-anchor="middle" dominant-baseline="hanging"><textPath href="#bot" startOffset="50%">OUTFITTERS</textPath></text>
+  <circle cx="31" cy="100" r="3" fill="#c9a24a"/><circle cx="169" cy="100" r="3" fill="#c9a24a"/>
+  <path d="M60 132c14-8 26-10 40-10s26 2 40 10" fill="none" stroke="#c9a24a" stroke-width="3" stroke-linecap="round"/>
+  <path d="M100 126V66" stroke="#f3ead7" stroke-width="4" stroke-linecap="round"/>
+  <path d="M102 66l26 10-26 10z" fill="#c9a24a"/>
+  <ellipse cx="100" cy="127" rx="10" ry="3" fill="#f3ead7"/>
+</svg>

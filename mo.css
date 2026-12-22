@@ -1,0 +1,61 @@
+/* Mulligan Outfitters site: forest green, cream and gold */
+:root { --forest: #1f4d36; --deep: #0e1d15; --cream: #f3ead7; --paper: #fbf7ec; --gold: #c9a24a; --ink: #0e1d15; --muted: #4a5a4f; --line: #e4dbc4; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--cream); line-height: 1.55; }
+a { color: var(--forest); }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+.serif { font-family: 'Playfair Display', Georgia, serif; }
+
+.top { background: var(--forest); color: var(--cream); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 14px; padding-bottom: 14px; }
+.brand { display: flex; align-items: center; gap: 12px; color: var(--cream); text-decoration: none; }
+.brand b { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; letter-spacing: .04em; }
+.brand small { display: block; font-size: 11px; letter-spacing: .2em; color: #e3c77d; }
+.top nav { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; font-weight: 600; font-size: 15px; }
+.top nav a { color: var(--cream); text-decoration: none; }
+.btn { display: inline-block; text-decoration: none; font-weight: 700; padding: 13px 22px; border-radius: 12px; border: 2px solid transparent; font-size: 16px; }
+.btn.gold { background: var(--gold); color: #1a1405; }
+.btn.dark { background: var(--forest); color: var(--cream); }
+.btn.line { border-color: currentColor; color: inherit; }
+.top nav .btn { padding: 9px 16px; font-size: 15px; }
+
+.hero { background: var(--forest); color: var(--cream); padding: 56px 0 84px; }
+.hero .wrap { display: flex; flex-wrap: wrap; gap: 48px; align-items: center; }
+.hero .copy { flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.kicker { font-size: 13px; font-weight: 700; letter-spacing: .1em; color: #e3c77d; }
+.hero h1 { margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 58px; line-height: 1.05; }
+.hero p { margin: 0; font-size: 19px; color: #e7dfca; max-width: 560px; }
+.hero .art { flex: 0 1 340px; margin: 0 auto; }
+
+section { padding: 80px 0; }
+section.white { background: #fff; }
+section.dark { background: var(--forest); color: var(--cream); }
+h2 { margin: 0 0 12px; font-family: 'Playfair Display', Georgia, serif; font-size: 42px; line-height: 1.1; }
+.lead { font-size: 18px; color: var(--muted); max-width: 720px; margin: 0 0 32px; }
+section.dark .lead { color: #e7dfca; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+section.white .card { background: var(--paper); }
+.card h3 { margin: 0; font-size: 22px; font-family: 'Playfair Display', Georgia, serif; }
+.card p { margin: 0; color: var(--muted); }
+.card .btn { margin-top: auto; align-self: flex-start; }
+.roundel { width: 84px; height: 84px; }
+.split { display: flex; flex-wrap: wrap; gap: 40px; align-items: center; }
+.split > * { flex: 1 1 420px; min-width: 0; }
+.ticks { list-style: none; padding: 0; margin: 0 0 24px; display: flex; flex-direction: column; gap: 10px; }
+.ticks li { padding-left: 28px; position: relative; }
+.ticks li::before { content: ''; position: absolute; left: 0; top: 6px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--gold); }
+.price { font-family: 'Playfair Display', Georgia, serif; font-size: 34px; font-weight: 800; }
+.note { font-size: 14px; color: var(--muted); }
+footer.site { background: var(--deep); color: #a9b59f; padding: 32px 0; font-size: 14px; }
+footer.site .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+footer.site a { color: #a9b59f; }
+
+@media (max-width: 860px) { .grid3, .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 700px) {
+  .hero h1 { font-size: 40px; } h2 { font-size: 32px; }
+  .top nav a:not(.btn) { display: none; }
+  section { padding: 56px 0; }
+}
