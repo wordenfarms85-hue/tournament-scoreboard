@@ -163,15 +163,27 @@ async function openGreenMap(box, c, done) {
   const set = c.greens.filter(Boolean);
   if (set.length) map.fitBounds(L.latLngBounds(set.map(g => [g.lat, g.lng])).pad(0.2)); else map.setView([39.5, -98.5], 4);
   async function find() {
-    // try the full text, then golf courses near the town, then just the town
-    const text = q('find').value.trim(), town = [c.city, c.state].filter(Boolean).join(', ');
-    const tries = [[text, 17], [town ? 'golf course, ' + town : '', 16], [town, 14]].filter(t => t[0]);
+    const text = q('find').value.trim();
+    const nom = async params => { const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&' + params); return (await r.json())[0]; };
     try {
-      for (const [t, z] of tries) {
-        const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent(t));
-        const j = await r.json();
-        if (j[0]) { map.setView([+j[0].lat, +j[0].lon], z); if (z < 17) q('note').textContent = 'Showing the area. Drag to the course and zoom in, then tap the greens.'; return; }
+      // 1. the course by name
+      let hit = await nom('q=' + encodeURIComponent(text));
+      if (hit && /golf/i.test((hit.type || '') + (hit.class || '') + (hit.display_name || ''))) { map.setView([+hit.lat, +hit.lon], 17); return; }
+      // 2. the town, then the nearest mapped golf course to it
+      const town = c.city ? await nom('city=' + encodeURIComponent(c.city) + (c.state ? '&state=' + encodeURIComponent(c.state) : '')) : null;
+      if (town) {
+        let lat = +town.lat, lon = +town.lon, zoom = 14;
+        try {
+          const oq = `[out:json][timeout:15];way["leisure"="golf_course"](around:12000,${lat},${lon});out center;`;
+          const o = await (await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(oq) })).json();
+          const near = (o.elements || []).filter(x => x.center).sort((x, y) => Math.hypot(x.center.lat - lat, x.center.lon - lon) - Math.hypot(y.center.lat - lat, y.center.lon - lon))[0];
+          if (near) { lat = near.center.lat; lon = near.center.lon; zoom = 16; }
+        } catch (e) {}
+        map.setView([lat, lon], zoom);
+        q('note').textContent = zoom === 16 ? 'Found the course. Zoom in and tap each green.' : 'Showing the town. Drag to the course and zoom in.';
+        return;
       }
+      if (hit) { map.setView([+hit.lat, +hit.lon], 15); return; }
       q('note').textContent = 'Not found. Drag and zoom the map to the course.';
     } catch (err) { q('note').textContent = 'Search failed. Drag and zoom the map instead.'; }
   }
