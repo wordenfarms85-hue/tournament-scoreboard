@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /owner.html
+Disallow: /admin.html
+Disallow: /league-admin.html
+Sitemap: https://mulliganoutfitters.golf/sitemap.xml

@@ -17,7 +17,7 @@
     if (!/^Foretally/.test(document.title)) document.title = BRAND + ' – ' + document.title;
     if (document.body.classList.contains('board')) {
       const t = document.createElement('div'); t.className = 'brandtag';
-      t.innerHTML = flag.replace('width="22" height="22"', 'width="100%" height="100%"') + `<span>${BRAND}</span>`;
+      t.innerHTML = flag.replace('width="22" height="22"', 'width="100%" height="100%"') + `<span>${BRAND}</span><small style="opacity:.8;font-weight:500">· mulliganoutfitters.golf</small>`;
       document.body.appendChild(t);
       return;
     }
@@ -25,7 +25,7 @@
     bar.innerHTML = `${flag}<b>${BRAND}</b><span>${BY}</span>`;
     document.body.insertBefore(bar, document.body.firstChild);
     const foot = document.createElement('footer'); foot.className = 'brandfoot';
-    foot.innerHTML = `<b>${BRAND}</b> · ${BY} · Burlington, Colorado`;
+    foot.innerHTML = `<b>${BRAND}</b> · ${BY} · Burlington, Colorado<br><a href="https://mulliganoutfitters.golf/foretally.html" style="color:var(--gold);font-weight:700">Scoring your own event? mulliganoutfitters.golf</a> · <a href="https://mulliganoutfitters.golf/shop.html#accessories" style="color:var(--gold);font-weight:700">Custom logo golf gear</a>`;
     document.body.appendChild(foot);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else add();
