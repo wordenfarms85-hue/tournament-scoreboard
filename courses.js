@@ -174,10 +174,9 @@ async function openGreenMap(box, c, done) {
       if (town) {
         let lat = +town.lat, lon = +town.lon, zoom = 14;
         try {
-          const oq = `[out:json][timeout:15];way["leisure"="golf_course"](around:12000,${lat},${lon});out center;`;
-          const o = await (await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(oq) })).json();
-          const near = (o.elements || []).filter(x => x.center).sort((x, y) => Math.hypot(x.center.lat - lat, x.center.lon - lon) - Math.hypot(y.center.lat - lat, y.center.lon - lon))[0];
-          if (near) { lat = near.center.lat; lon = near.center.lon; zoom = 16; }
+          const vb = [lon - 0.15, lat + 0.12, lon + 0.15, lat - 0.12].join(',');
+          const near = await nom('q=golf&bounded=1&viewbox=' + vb);
+          if (near) { lat = +near.lat; lon = +near.lon; zoom = 16; }
         } catch (e) {}
         map.setView([lat, lon], zoom);
         q('note').textContent = zoom === 16 ? 'Found the course. Zoom in and tap each green.' : 'Showing the town. Drag to the course and zoom in.';
