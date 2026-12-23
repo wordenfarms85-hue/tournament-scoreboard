@@ -53,10 +53,10 @@
     "id": "towel",
     "section": "apparel",
     "name": "Leather Patch Golf Towel",
-    "description": "Heavy cotton golf towel with a clip, finished with a laser-engraved leatherette or leather patch with your logo, initials or name.",
+    "description": "Black waffle-weave golf towel with a clip, finished with a laser-engraved leatherette or leather patch with your logo, initials or name.",
     "price": 28,
     "status": "available",
-    "image": "/assets/products/towel.svg",
+    "image": "/assets/towel-crest.jpg",
     "option_label": "Patch",
     "options": [
       {
@@ -99,10 +99,10 @@
     "id": "swagtowel",
     "section": "swag",
     "name": "Mulligan Golf Towel",
-    "description": "Cotton golf towel with a clip and a leatherette patch in your pick of design.",
+    "description": "Black waffle-weave golf towel with a clip and a heat-pressed leatherette patch in your pick of design.",
     "price": 26,
     "status": "available",
-    "image": "/assets/contour-cream.jpg",
+    "image": "/assets/towels-pair.jpg",
     "option_label": "Design",
     "options": [
       {
