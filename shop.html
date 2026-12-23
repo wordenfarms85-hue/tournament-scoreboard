@@ -189,12 +189,16 @@ logoShow();
   function card(p) {
     const opts = (p.options || []).filter(o => o && o.name);
     const priced = opts.filter(o => +o.price > 0);
-    const soon = p.status === 'coming_soon';
-    let price = soon ? 'Coming soon' : money(+p.price || 0);
+    const pre = p.status === 'preorder';
+    const soon = p.status === 'coming_soon' || pre;
+    let price = pre ? (+p.price ? money(+p.price) + ' <span class="note">· out of stock</span>' : 'Out of stock') : soon ? 'Coming soon' : money(+p.price || 0);
     if (!soon && priced.length > 1) price = priced.map(o => `${money(+o.price)} <span class="note">${esc(o.name.toLowerCase())}</span>`).join(' &middot; ');
     const sel = !soon && opts.length ? `<label class="note" for="opt-${esc(p.id)}" style="margin:0">${esc(p.option_label || 'Option')}</label>
         <select id="opt-${esc(p.id)}" style="padding:10px;border-radius:10px;border:1px solid var(--line);font:inherit">${opts.map(o => `<option>${esc(o.name)}</option>`).join('')}</select>` : '';
-    const btn = soon
+    const preBody = 'I would like to pre-order the ' + p.name + '.\n\n' + (opts.length ? (p.option_label || 'Option') + ' (' + opts.map(o => o.name).join(', ') + '): \n' : '') + 'Size: \nHow many: \nName and phone: \n';
+    const btn = pre
+      ? `<a class="btn dark" href="mailto:mulliganoutfittersco@gmail.com?subject=${encodeURIComponent('Pre-order: ' + p.name)}&body=${encodeURIComponent(preBody)}">Email to pre-order</a>`
+      : soon
       ? `<a class="btn line" href="mailto:mulliganoutfittersco@gmail.com?subject=${encodeURIComponent(p.name)}&body=${encodeURIComponent('Let me know when the ' + p.name + ' is ready.')}">Tell me when it's ready</a>`
       : `<button class="btn dark" style="cursor:pointer;font-family:inherit" onclick="MOCart.add('${esc(p.id)}'${opts.length ? `, document.getElementById('opt-${esc(p.id)}').value` : ''})">Add to cart</button>`;
     return `<div class="card">${img(p)}

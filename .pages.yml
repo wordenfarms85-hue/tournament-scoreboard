@@ -44,6 +44,7 @@ content:
           values:
             - { value: available, label: "For sale" }
             - { value: coming_soon, label: "Coming soon" }
+            - { value: preorder, label: "Out of stock, pre-order by email" }
             - { value: hidden, label: "Hidden" }
       - name: price
         label: Price ($)
