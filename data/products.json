@@ -173,10 +173,55 @@
     "id": "contourtee",
     "section": "swag",
     "name": "Contour Series T-Shirt",
-    "description": "Soft tee with the Colorado Contour design, a topographic map of Colorado.",
+    "description": "Soft tee with the Colorado Contour design printed big on the front, with Burlington's coordinates and elevation underneath.",
     "price": 0,
     "status": "coming_soon",
-    "image": "/assets/contour-brown.jpg",
+    "image": "/assets/tee-contour.jpg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "animaltee",
+    "section": "swag",
+    "name": "Animal Rounds T-Shirt",
+    "description": "Round badge tees with the Mulligan Outfitters name and Burlington coordinates. Five designs: trout, pheasant, deer, duck and chocolate lab.",
+    "price": 0,
+    "status": "coming_soon",
+    "image": "/assets/tee-pheasant.jpg",
+    "option_label": "Design",
+    "options": [
+      {
+        "name": "Trout",
+        "price": 0
+      },
+      {
+        "name": "Pheasant",
+        "price": 0
+      },
+      {
+        "name": "Deer",
+        "price": 0
+      },
+      {
+        "name": "Duck",
+        "price": 0
+      },
+      {
+        "name": "Chocolate lab",
+        "price": 0
+      }
+    ],
+    "etsy": ""
+  },
+  {
+    "id": "polo",
+    "section": "swag",
+    "name": "Mulligan Performance Polo",
+    "description": "Black performance golf polo with the Mulligan Outfitters flag logo and Burlington coordinates across the back below the collar.",
+    "price": 0,
+    "status": "coming_soon",
+    "image": "/assets/polo-black.jpg",
     "option_label": "",
     "options": [],
     "etsy": ""
