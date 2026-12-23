@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Site stats – Mulligan Outfitters</title>
+<style>
+  :root{--ink:#1d2a22;--brown:#3d2a1c;--cream:#f1e8d6;--gold:#c9a14a;--muted:#6b5d45;--line:#e2d6bd}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--cream);color:var(--ink)}
+  header{background:var(--brown);color:var(--cream);padding:18px 20px}
+  header h1{margin:0;font-family:Georgia,serif;font-size:22px}
+  header p{margin:4px 0 0;color:#d9c9a8;font-size:13px}
+  main{max-width:900px;margin:0 auto;padding:18px 16px 60px}
+  .range{display:flex;gap:8px;margin-bottom:16px}
+  .range button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}
+  .range button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+  .tile b{display:block;font-size:28px;font-variant-numeric:tabular-nums}
+  .tile span{font-size:13px;color:var(--muted)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+  .card h2{margin:0 0 12px;font-size:15px}
+  .chart{display:flex;align-items:flex-end;gap:2px;height:140px;border-bottom:1px solid var(--line)}
+  .chart div{flex:1;background:var(--ink);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+  .chart div:hover{background:var(--gold)}
+  .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
+  .row{display:grid;grid-template-columns:1fr auto;gap:10px;padding:7px 0;border-top:1px solid #f1ead9;font-size:14px;position:relative}
+  .row:first-of-type{border-top:0}
+  .row .bar{position:absolute;left:0;top:4px;bottom:4px;background:#efe5cf;border-radius:4px;z-index:0}
+  .row span{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:6px}
+  .row b{position:relative;z-index:1;font-variant-numeric:tabular-nums}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .note{font-size:13px;color:var(--muted);margin-top:14px}
+  #tip{font-size:13px;color:var(--muted);min-height:18px;margin-top:6px}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr}.tile b{font-size:22px}}
+</style>
+</head>
+<body>
+<header><h1>Site stats</h1><p>mulliganoutfitters.golf · Mountain time · your own visits on this device aren't counted</p></header>
+<main>
+  <div id="err" class="card" style="display:none"></div>
+  <div id="app" style="display:none">
+    <div class="range"><button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button></div>
+    <div class="tiles">
+      <div class="tile"><b id="vis">–</b><span>Visitors</span></div>
+      <div class="tile"><b id="views">–</b><span>Page views</span></div>
+      <div class="tile"><b id="today">–</b><span>Views today</span></div>
+    </div>
+    <div class="card"><h2>Visitors per day</h2><div class="chart" id="chart"></div><div class="axis"><span id="a0"></span><span id="a1"></span></div><div id="tip">Tap a bar for that day.</div></div>
+    <div class="grid2">
+      <div class="card"><h2>Where visitors came from</h2><div id="sources"></div></div>
+      <div class="card"><h2>Phone or computer</h2><div id="devices"></div></div>
+    </div>
+    <div class="card"><h2>Top pages</h2><div id="pages"></div></div>
+    <p class="note">"Visitors" counts browsing sessions, so someone who comes back tomorrow counts again. "Direct / typed in" includes QR codes, texts and bookmarks. Add <b>?src=name</b> to a link (for example <b>mulliganoutfitters.golf/?src=flyer</b>) to see it as its own source.</p>
+  </div>
+</main>
+<script>
+const API='https://qsbbdfmmcuyjyttgsjzj.supabase.co/rest/v1/rpc/site_stats', PUB='sb_publishable_4qWz4gJaZ7bRqis-7-c7SQ_R4AN-7Hy';
+const NAMES={'/':'Home','/shop.html':'Shop','/about.html':'About','/cart.html':'Cart','/foretally.html':'Foretally','/events.html':'Event page','/leaderboard.html':'Leaderboard','/score.html':'Score entry','/free.html':'Free scoring','/league.html':'League','/league-score.html':'League scoring','/league-admin.html':'League admin','/admin.html':'Event admin','/owner.html':'Owner','/all.html':'All events'};
+const q=new URLSearchParams(location.search);
+let key=q.get('k'); try{ if(key){localStorage.setItem('mo_stats_key',key);history.replaceState(null,'',location.pathname);} else key=localStorage.getItem('mo_stats_key'); localStorage.setItem('mo_notrack','1'); }catch(e){}
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function list(el,rows){ const max=Math.max(1,...rows.map(r=>r.n)); $(el).innerHTML=rows.length?rows.map(r=>`<div class="row"><i class="bar" style="width:${r.n/max*100}%"></i><span>${esc(NAMES[r.k]||r.k||'Unknown')}</span><b>${r.n}</b></div>`).join(''):'<div class="row"><span>No visits yet</span><b></b></div>'; }
+async function load(days){
+  if(!key){ $('err').style.display='block'; $('err').textContent='This page needs your private stats link.'; return; }
+  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json',apikey:PUB},body:JSON.stringify({p_key:key,p_days:days})});
+  if(!r.ok){ $('err').style.display='block'; $('err').textContent='That stats link isn\u2019t valid.'; return; }
+  const s=await r.json(); $('app').style.display='block';
+  $('vis').textContent=s.visitors; $('views').textContent=s.views; $('today').textContent=s.today;
+  // fill every day in range
+  const byDay=Object.fromEntries(s.daily.map(d=>[d.day,d])), out=[], fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver'});
+  for(let i=Math.min(days,90)-1;i>=0;i--){ const d=fmt.format(new Date(Date.now()-i*864e5)); out.push(byDay[d]||{day:d,views:0,visitors:0}); }
+  const max=Math.max(1,...out.map(d=>d.visitors));
+  $('chart').innerHTML=out.map(d=>`<div style="height:${d.visitors/max*100}%" data-t="${d.day}: ${d.visitors} visitors, ${d.views} page views"></div>`).join('');
+  $('chart').querySelectorAll('div').forEach(b=>b.onclick=b.onmouseenter=()=>$('tip').textContent=b.dataset.t);
+  const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  $('a0').textContent=nice(out[0].day); $('a1').textContent=nice(out[out.length-1].day);
+  list('sources',s.sources); list('devices',s.devices); list('pages',s.pages);
+}
+document.querySelectorAll('.range button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.range button').forEach(x=>x.classList.remove('on'));b.classList.add('on');load(+b.dataset.d);});
+load(30);
+</script>
+</body>
+</html>
