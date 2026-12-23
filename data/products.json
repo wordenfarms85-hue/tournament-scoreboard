@@ -185,10 +185,10 @@
     "id": "animaltee",
     "section": "swag",
     "name": "Animal Rounds T-Shirt",
-    "description": "Round badge tees with the Mulligan Outfitters name and Burlington coordinates. Five designs: trout, pheasant, deer, duck and chocolate lab.",
+    "description": "Round badge tees with the Mulligan Outfitters name and Burlington coordinates. Five designs: trout, pheasant, buck, mallard and lab.",
     "price": 0,
     "status": "preorder",
-    "image": "/assets/tee-pheasant.jpg",
+    "image": "/assets/animal-rounds.jpg",
     "option_label": "Design",
     "options": [
       {
@@ -200,15 +200,15 @@
         "price": 0
       },
       {
-        "name": "Deer",
+        "name": "Buck",
         "price": 0
       },
       {
-        "name": "Duck",
+        "name": "Mallard",
         "price": 0
       },
       {
-        "name": "Chocolate lab",
+        "name": "Lab",
         "price": 0
       }
     ],
