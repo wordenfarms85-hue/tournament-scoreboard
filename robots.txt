@@ -3,4 +3,5 @@ Allow: /
 Disallow: /owner.html
 Disallow: /admin.html
 Disallow: /league-admin.html
+Disallow: /stats.html
 Sitemap: https://mulliganoutfitters.golf/sitemap.xml
