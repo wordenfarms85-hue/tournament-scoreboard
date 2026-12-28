@@ -187,15 +187,35 @@ function hashOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 +
 const api = {
   async state() {
     if (!EVENT) throw new Error('No event picked');
-    const evs = await rest('events?slug=eq.' + encodeURIComponent(EVENT) + '&select=*');
-    if (!evs.length) throw new Error('Event not found – check the event code');
-    const ev = evs[0]; EVENT_ID = ev.id;
-    const [teams, entries, feed, mulls] = await Promise.all([
-      rest('teams?event_id=eq.' + ev.id + '&select=*'),
-      rest('entries?event_id=eq.' + ev.id + '&select=team_id,round,hole,role,strokes'),
-      rest('feed?event_id=eq.' + ev.id + '&select=t,text,kind&order=id.desc&limit=15'),
-      rest('mulligan_uses?event_id=eq.' + ev.id + '&select=team_id,round,hole,used').catch(() => []),
-    ]);
+    // One request for the event and everything under it (saves a round trip on slow cell signal).
+    // Falls back to the old two-step fetch if the combined request fails for any reason other than the network.
+    let ev, teams, entries, feed, mulls, evs;
+    try {
+      evs = await rest('events?slug=eq.' + encodeURIComponent(EVENT) +
+        '&select=*,teams(*),entries(team_id,round,hole,role,strokes),feed(t,text,kind),mulligan_uses(team_id,round,hole,used)' +
+        '&feed.order=id.desc&feed.limit=15');
+    } catch (e) {
+      if (e instanceof TypeError) throw e;
+      evs = null;
+    }
+    if (evs) {
+      if (!evs.length) throw new Error('Event not found – check the event code');
+      ev = evs[0];
+      ({ teams, entries, feed } = ev);
+      mulls = ev.mulligan_uses || [];
+      delete ev.teams; delete ev.entries; delete ev.feed; delete ev.mulligan_uses;
+      EVENT_ID = ev.id;
+    } else {
+      evs = await rest('events?slug=eq.' + encodeURIComponent(EVENT) + '&select=*');
+      if (!evs.length) throw new Error('Event not found – check the event code');
+      ev = evs[0]; EVENT_ID = ev.id;
+      [teams, entries, feed, mulls] = await Promise.all([
+        rest('teams?event_id=eq.' + ev.id + '&select=*'),
+        rest('entries?event_id=eq.' + ev.id + '&select=team_id,round,hole,role,strokes'),
+        rest('feed?event_id=eq.' + ev.id + '&select=t,text,kind&order=id.desc&limit=15'),
+        rest('mulligan_uses?event_id=eq.' + ev.id + '&select=team_id,round,hole,used').catch(() => []),
+      ]);
+    }
     const s = compute(ev, teams, entries, feed, mulls);
     s.event.course = typeof courseInfo === 'function' ? await courseInfo(ev.course) : null;
     s.version = hashOf(JSON.stringify([ev, teams, entries, feed, mulls, queue()]));
@@ -260,7 +280,9 @@ function poll(onState, ms = 2000, onError) {
     if (again) { again = false; refresh(); }
   }
   const soon = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };
-  refresh().then(() => {
+  // supabase-js may load deferred; wait briefly for it before turning on realtime push.
+  const whenSb = (cb, n = 0) => window.supabase ? cb() : n < 40 && setTimeout(() => whenSb(cb, n + 1), 250);
+  refresh().then(() => whenSb(() => {
     if (window.supabase && EVENT_ID) {
       const sb = window.supabase.createClient(CFG.url, CFG.key);
       const f = 'event_id=eq.' + EVENT_ID;
@@ -272,7 +294,7 @@ function poll(onState, ms = 2000, onError) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: 'id=eq.' + EVENT_ID }, soon)
         .subscribe();
     }
-  });
+  }));
   setInterval(refresh, Math.max(ms, 15000));
   window.addEventListener('online', refresh);
 }

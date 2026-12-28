@@ -24,17 +24,17 @@
       <div><label>Flight</label><select id="flight"><option value="">All</option></select></div>
     </div>
     <table class="lbfull"><thead id="lbHead"></thead>
-    <tbody id="rows"></tbody></table>
+    <tbody id="rows"><tr><td colspan="8" style="color:var(--muted);padding:14px 0">Loading scores…</td></tr></tbody></table>
     <div class="msg" style="color:var(--muted)">Tap a team to see today's scorecard.</div>
   </div>
   <div class="card" id="prizeCard" style="display:none"><h2>Hole prizes</h2><div id="prizes"></div></div>
-  <div class="card"><h2 id="skinsTitle">Skins</h2><div id="skins"></div></div>
-  <div class="card"><h2>Live feed</h2><div id="feed"></div></div>
+  <div class="card"><h2 id="skinsTitle">Skins</h2><div id="skins" style="color:var(--muted)">Loading…</div></div>
+  <div class="card"><h2>Live feed</h2><div id="feed" style="color:var(--muted)">Loading…</div></div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
-<script src="common.js?v=202612231025"></script>
+<script src="common.js?v=202612281545"></script>
 <script>
 let S, open = new Set();
 const fsel = document.getElementById('flight');
@@ -74,7 +74,10 @@ function render() {
   document.getElementById('feed').innerHTML = S.feed.map(f =>
     `<div style="padding:4px 0">${esc(f.text)} <small style="color:var(--muted)">${new Date(f.t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`).join('') || 'Nothing yet.';
 }
-poll(s => { S = s; render(); }, 3000);
+// Show the last scores this phone saw right away, then swap in live ones.
+const CACHE_KEY = 'lb:' + (typeof EVENT !== 'undefined' ? EVENT : '');
+try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c && c.event) { S = c; render(); } } catch (e) {}
+poll(s => { S = s; render(); try { localStorage.setItem(CACHE_KEY, JSON.stringify(s)); } catch (e) {} }, 3000);
 </script>
 <script src="assets/hit.js" defer></script>
 </body>
