@@ -133,15 +133,38 @@ function gpsStop() { if (GPS.watch !== null) navigator.geolocation.clearWatch(GP
 function drawGps() {
   const el = $('gpsLine'); if (!el) return;
   const g = hole ? greenFor(S && S.event.course, hole) : null;
-  if (!g) { el.innerHTML = ''; return; }
-  if (!GPS.on) { el.innerHTML = '<button class="ghost sm" onclick="gpsStart()">📍 Yards to green</button>'; return; }
+  const note = '<div style="font-size:11px;color:var(--muted);margin-top:2px">GPS also helps map this course. Your location is anonymous.</div>';
+  if (!g) {
+    // No green on the map yet: GPS still helps map the course for next time
+    if (!(S && S.event.course) || !hole) { el.innerHTML = ''; return; }
+    el.innerHTML = !GPS.on ? '<button class="ghost sm" onclick="gpsStart()">📍 Turn on GPS</button>' + note
+      : (GPS.err ? `<small style="color:var(--muted)">${esc(GPS.err)}</small>` : '<small style="color:var(--muted)">GPS on – mapping this course</small> <button class="ghost sm" onclick="gpsStop()">Off</button>' + note);
+    return;
+  }
+  if (!GPS.on) { el.innerHTML = '<button class="ghost sm" onclick="gpsStart()">📍 Yards to green</button>' + note; return; }
   if (GPS.err) { el.innerHTML = `<small style="color:var(--muted)">${esc(GPS.err)}</small>`; return; }
   if (!GPS.pos) { el.innerHTML = '<small style="color:var(--muted)">Finding you…</small>'; return; }
   const d = Math.round(yardsBetween(GPS.pos, g));
   el.innerHTML = d > 800 ? `<small style="color:var(--muted)">Not near hole ${hole} yet</small> <button class="ghost sm" onclick="gpsStop()">GPS off</button>`
     : `<span style="font-size:30px;font-weight:900;color:var(--gold)">${d}</span> <span>yds to center</span>${GPS.acc > 12 ? ` <small style="color:var(--muted)">±${Math.round(GPS.acc * 1.094)}</small>` : ''}
-       <button class="ghost sm" style="margin-left:6px" onclick="gpsStop()">Off</button>`;
+       <button class="ghost sm" style="margin-left:6px" onclick="gpsStop()">Off</button>${note}`;
 }
+// While GPS is on, save an anonymous position every 10 s with the hole number. Afterwards the server finds
+// where groups stood still (tees, greens) and sharpens the course map. No team or name is sent.
+const PINGS = { q: [], sid: (() => { try { let v = sessionStorage.getItem('pingSid'); if (!v) { v = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => (b % 36).toString(36)).join(''); sessionStorage.setItem('pingSid', v); } return v; } catch (e) { return Math.random().toString(36).slice(2, 14); } })() };
+function pingFlush(keep) {
+  if (!PINGS.q.length) return;
+  const batch = PINGS.q.splice(0, 60), C = window.SCOREBOARD_CONFIG;
+  fetch(C.url + '/rest/v1/rpc/log_pings', { method: 'POST', keepalive: !!keep,
+    headers: { apikey: C.key, Authorization: 'Bearer ' + C.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_slug: EVENT, p_session: PINGS.sid, p_pings: batch }) }).catch(() => {});
+}
+setInterval(() => {
+  if (!GPS.on || !GPS.pos || !hole || !(GPS.acc <= 25) || !(S && S.event.course)) return;
+  PINGS.q.push({ h: hole, la: +GPS.pos.lat.toFixed(6), lo: +GPS.pos.lng.toFixed(6), a: Math.round(GPS.acc), t: Date.now() });
+  if (PINGS.q.length >= 6) pingFlush();
+}, 10000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) pingFlush(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && GPS.watch !== null) { navigator.geolocation.clearWatch(GPS.watch); GPS.watch = null; }
   else if (!document.hidden && GPS.on && GPS.watch === null) gpsStart(); });
 try { if (localStorage.getItem('gpsOn')) setTimeout(gpsStart, 500); } catch (e) {}
