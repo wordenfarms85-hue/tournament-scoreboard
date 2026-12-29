@@ -391,7 +391,12 @@ function placeNew(t) {
   const used = {}; D.teams.forEach(x => { if (x !== t) used[+x.startHole || 1] = (used[+x.startHole || 1] || 0) + 1; });
   const cap = {}; let spot = null;
   for (const h of shotgunSlots()) { cap[h] = (cap[h] || 0) + 1; if (spot === null && (used[h] || 0) < cap[h]) spot = h; }
-  t.startHole = spot || ((D.teams.length - 1) % 18) + 1;
+  if (!spot) { // no room left: least-crowded hole, and say so
+    const n = COURSE_HOLES === 9 ? 9 : 18; spot = 1;
+    for (let h = 2; h <= n; h++) if ((used[h] || 0) < (used[spot] || 0)) spot = h;
+    $('saveMsg').textContent = 'More teams than starting spots – add a second tee box on more holes or raise teams per tee box.'; $('saveMsg').className = 'msg err';
+  }
+  t.startHole = spot;
 }
 function fillStartHoles() {
   readTeams();
