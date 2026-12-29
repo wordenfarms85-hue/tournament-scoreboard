@@ -58,7 +58,7 @@ function render() {
   const rowHtml = r => `
     <tr class="team" onclick="toggle('${esc(r.id)}')">
       <td>${esc(r.posLabel)}</td>
-      <td><b>${esc(r.name)}</b>${r.hcp ? ' <small style="color:var(--muted)">hcp ' + esc(r.hcp) + '</small>' : ''}
+      <td><b>${esc(r.name)}</b>${r.hcp ? ' <small style="color:var(--muted)">hcp ' + esc(r.hcp) + '</small>' : ''}${r.turnGap ? ' <small style="color:var(--gold)">' + r.turnGap + ' pop' + (r.turnGap > 1 ? 's' : '') + '</small>' : ''}
         ${open.has(r.id) ? '<div class="hs">' + S.event.pars.map((p, i) => { const s = r.holes[String(i + 1)];
           const pp = (r.pops || [])[i] || 0;
           return `<span class="${s ? parClass(s - p, 1) : ''}" title="Hole ${i + 1}${pp ? ' · ' + pp + ' pop' : ''}">${s || '·'}${pp > 0 ? '<i style="color:var(--gold);font-style:normal">' + '•'.repeat(pp) + '</i>' : ''}</span>`; }).join('') + '</div>' : ''}</td>
