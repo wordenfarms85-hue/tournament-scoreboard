@@ -203,7 +203,7 @@ function buildScreens(s) {
       const rows = rank(lb.filter(r => r.flight === f));
       for (let i = 0; i < Math.min(rows.length, MAX * 2); i += MAX) {
         const part = rows.slice(i, i + MAX);
-        if (page.reduce((a, g) => a + g.rows.length + 1, 0) + part.length + 1 > MAX + 2) flush();
+        if (page.reduce((a, g) => a + g.rows.length + 1, 0) + part.length + 1 > MAX) flush();
         page.push({ title: 'Flight ' + f + (i ? ' (cont.)' : ''), rows: part });
       }
     }
@@ -345,9 +345,10 @@ function renderStatic(s) {
 function fitTable(main) {
   // shrink the leaderboard text just enough that every row fits on screen
   const t = main.querySelector('.lb'); if (!t) return;
-  let k = 1; main.style.setProperty('--fit', k);
+  // start large and step down: few teams fill the screen with big text, many teams still fit
+  let k = 1.4; main.style.setProperty('--fit', k);
   const avail = () => main.clientHeight - (t.offsetTop - main.offsetTop) - 8;
-  for (let i = 0; i < 12 && t.offsetHeight > avail() && k > .55; i++) { k -= .05; main.style.setProperty('--fit', k.toFixed(2)); }
+  for (let i = 0; i < 16 && t.offsetHeight > avail() && k > .75; i++) { k -= .05; main.style.setProperty('--fit', k.toFixed(2)); }
 }
 const MOVES = {}; let PREVPOS = null;
 function trackMoves(s) {
