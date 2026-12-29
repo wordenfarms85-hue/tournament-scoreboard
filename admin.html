@@ -123,8 +123,9 @@
       <h2>Teams <small id="startNote" style="text-transform:none;letter-spacing:0"></small></h2>
       <div id="shotGen" style="display:none;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
         <div class="row">
-          <div><label>Teams per hole</label><input id="sgPer" type="number" min="1" max="6" value="2"></div>
-          <div><label>Start on</label><select id="sgFrom"><option value="1">Hole 1 and go in order</option><option value="par">Par 4s and 5s first</option></select></div>
+          <div><label>Double up (A and B groups) on</label><select id="sgDouble">
+            <option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option>
+            <option value="all">Every hole</option><option value="">No doubles</option></select></div>
         </div>
         <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillStartHoles()">Fill in start holes</button></div>
       </div>
@@ -166,7 +167,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291125"></script>
+<script src="common.js?v=202612291140"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -352,18 +353,20 @@ function setStartUI() {
   $('startTh').style.width = tee ? '170px' : '80px';
   $('startNote').textContent = tee ? '(tee time and starting tee for each group)' : '(start hole = shotgun start)';
 }
-// Shotgun: N teams per starting hole (1A, 1B, 2A, 2B...)
+// Shotgun: one team on every hole first, then B groups on the holes picked for doubles (2A, 2B...)
 function fillStartHoles() {
   readTeams();
-  const per = Math.max(1, Math.min(6, +$('sgPer').value || 2));
-  const n = (D.event.course && D.event.course.holes === 9) ? 9 : 18;
-  let order = Array.from({ length: n }, (_, i) => i + 1);
-  if ($('sgFrom').value === 'par') order = order.filter(h => D.event.pars[h - 1] >= 4).concat(order.filter(h => D.event.pars[h - 1] < 4));
-  const need = Math.ceil(D.teams.length / per);
-  if (need > n) { $('saveMsg').textContent = `${D.teams.length} teams at ${per} per hole needs ${need} holes – raise teams per hole.`; $('saveMsg').className = 'msg err'; return; }
-  D.teams.forEach((t, k) => { t.startHole = order[Math.floor(k / per)]; });
+  const n = (D.event.course && D.event.course.holes === 9) ? 9 : 18, pars = D.event.pars, pick = $('sgDouble').value;
+  const holes = Array.from({ length: n }, (_, i) => i + 1);
+  const dbl = h => pick === 'all' || (pick === '5' && pars[h - 1] >= 5) || (pick === '3' && pars[h - 1] === 3) || (pick === '45' && pars[h - 1] >= 4);
+  const slots = holes.concat(pick ? holes.filter(dbl) : []);
+  if (D.teams.length > slots.length) {
+    $('saveMsg').textContent = `${D.teams.length} teams but only ${slots.length} starting spots – double up on more holes.`; $('saveMsg').className = 'msg err'; return;
+  }
+  D.teams.forEach((t, k) => { t.startHole = slots[k]; });
   drawTeams();
-  $('saveMsg').textContent = `Start holes filled in, ${per} per hole. Tap Save event to keep them.`; $('saveMsg').className = 'msg ok';
+  const b = Math.max(0, D.teams.length - n);
+  $('saveMsg').textContent = `Start holes filled in${b ? `: ${b} hole${b > 1 ? 's have' : ' has'} an A and B group` : ''}. Tap Save event to keep them.`; $('saveMsg').className = 'msg ok';
 }
 async function fillTeeTimes() {
   readTeams();
@@ -386,13 +389,14 @@ async function fillTeeTimes() {
 }
 
 function drawTeams() {
+  const lbl = startLabels(D.teams);
   $('teams').innerHTML = D.teams.map((t, i) => `<tr>
     <td><input data-i="${i}" data-k="name" value="${isOpenSpot(t.name) ? '' : esc(t.name)}" placeholder="Open spot"></td>
     <td><input data-i="${i}" data-k="players" value="${esc(t.players || '')}"></td>
     <td><input data-i="${i}" data-k="flight" value="${esc(t.flight || '')}"></td>
     <td>${teeMode() ? `<div style="display:flex;gap:4px"><input data-i="${i}" data-k="teeTime" type="time" value="${esc(t.teeTime || '')}" style="min-width:96px">
       <select data-i="${i}" data-k="startHole" title="Starting tee"><option value="1">#1</option><option value="10" ${+t.startHole === 10 ? 'selected' : ''}>#10</option></select></div>`
-      : `<input data-i="${i}" data-k="startHole" type="number" min="1" max="18" value="${t.startHole || 1}">`}</td>
+      : `<div style="display:flex;gap:4px;align-items:center"><input data-i="${i}" data-k="startHole" type="number" min="1" max="18" value="${t.startHole || 1}" onchange="readTeams();drawTeams()"><b style="color:var(--gold);min-width:28px">${/[A-F]$/.test(lbl[i]) ? lbl[i] : ''}</b></div>`}</td>
     <td><input data-i="${i}" data-k="code" value="${esc(t.code || '')}"></td>
     <td><select data-i="${i}" data-k="scorer"><option value="">—</option>${D.teams.map(o => o.id && o.id !== t.id
       ? `<option value="${esc(o.id)}" ${o.id === t.scorer ? 'selected' : ''}>${esc(o.name)}</option>` : '').join('')}</select></td>

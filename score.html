@@ -84,7 +84,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291125"></script>
+<script src="common.js?v=202612291140"></script>
 <script>
 let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
 let hole = null, strokes = 4, rnd = null;
@@ -332,7 +332,7 @@ async function saveScore() {
 
 function render() {
   const opts = '<option value="">— pick your team —</option>' +
-    S.teams.filter(t => !t.open).map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.flight ? ' (' + esc(t.flight) + ')' : ''}${S.event.startType === 'teetimes' && t.teeTime ? ' · ' + esc(fmtTee(t.teeTime)) + (+t.startHole === 10 ? ' off #10' : '') : ''}</option>`).join('');
+    (L => S.teams.filter(t => !t.open).map(t => `<option value="${esc(t.id)}">${esc(t.name)}${t.flight ? ' (' + esc(t.flight) + ')' : ''}${S.event.startType !== 'teetimes' && /[A-F]$/.test(L[t.id]) ? ' · starts ' + L[t.id] : ''}${S.event.startType === 'teetimes' && t.teeTime ? ' · ' + esc(fmtTee(t.teeTime)) + (+t.startHole === 10 ? ' off #10' : '') : ''}</option>`).join(''))((() => { const l = startLabels(S.teams); return Object.fromEntries(S.teams.map((t, i) => [t.id, l[i]])); })());
   if (sel.dataset.o !== opts) { sel.innerHTML = opts; sel.dataset.o = opts; }
   if (!S.teams.find(t => t.id === myId && !t.open)) myId = '';
   sel.value = myId;

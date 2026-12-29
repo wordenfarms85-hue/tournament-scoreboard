@@ -184,6 +184,12 @@ function compute(ev, teams, entries, feed, mulls = []) {
     feed: feed.map(f => ({ t: Date.parse(f.t) / 1000, text: f.text, kind: f.kind })),
   };
 }
+// A/B letters for groups sharing a starting hole (shotgun)
+function startLabels(teams) {
+  const seen = {}, count = {};
+  teams.forEach(t => { const h = +t.startHole || 1; count[h] = (count[h] || 0) + 1; });
+  return teams.map(t => { const h = +t.startHole || 1; seen[h] = (seen[h] || 0) + 1; return count[h] > 1 ? h + 'ABCDEF'[seen[h] - 1] : String(h); });
+}
 function isOpenSpot(name) { return /^Open spot \d+$/.test(name || ''); }
 function hashOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
