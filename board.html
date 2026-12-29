@@ -67,8 +67,9 @@
   body.v2 .bd-par { display: none; }
   body.v2 .lb tr.grp td { font-size: 2.2vh; color: var(--gold); font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
     padding-top: 1.4vh; border-bottom: 1px solid rgba(201,162,74,.35); }
-  body.v2 .lb td { font-size: 3.7vh; padding: .3vh .8vw; }
-  body.v2 .lb td.par { font-size: 4.3vh; } body.v2 .lb td.thru { font-size: 2.8vh; }
+  body.v2 .lb td { font-size: calc(4.2vh * var(--fit, 1)); padding: calc(.4vh * var(--fit, 1)) .8vw; }
+  body.v2 .lb td.par { font-size: calc(4.8vh * var(--fit, 1)); } body.v2 .lb td.thru { font-size: calc(3vh * var(--fit, 1)); }
+  body.v2 .lb tr.grp td { font-size: calc(2.1vh * var(--fit, 1)); }
   body.v2 .lb tr.grp td { padding-top: .9vh; }
   body.v2 .lb tr.lead td.pos { box-shadow: inset .7vh 0 0 var(--gold); color: var(--gold); }
   body.v2 .lb td.pos { padding-left: 1.4vw; }
@@ -76,7 +77,7 @@
   .mv.up { color: #66bb6a; } .mv.down { color: #ef9a9a; }
   body.v2 .lb tr.moved td { animation: rowflash 2.4s ease; }
   @keyframes rowflash { 0% { background: rgba(201,162,74,.45); } 100% { background: transparent; } }
-  .hc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1vw; }
+  .hc-head { display: flex; flex-direction: column; gap: .3vh; }
   .hc-head .l { color: var(--gold); font-weight: 800; letter-spacing: .25em; font-size: 2.2vh; }
   .hc-head .n { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-size: 9vh; line-height: .9; color: #f3ead7; }
   .hc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8vw; }
@@ -299,6 +300,7 @@ function show() {
   main.innerHTML = `<div class="fade">${html}</div>`;
   if (sc && sc.type === 'sponsor') main.firstChild.classList.remove('fade');
   document.body.classList.toggle('wide', !!(sc && (sc.type === 'sponsor' || sc.type === 'prize')));
+  if (V2) fitTable(main);
 }
 
 function next() {
@@ -340,6 +342,13 @@ function renderStatic(s) {
 }
 
 // ---------- new look helpers ----------
+function fitTable(main) {
+  // shrink the leaderboard text just enough that every row fits on screen
+  const t = main.querySelector('.lb'); if (!t) return;
+  let k = 1; main.style.setProperty('--fit', k);
+  const avail = () => main.clientHeight - (t.offsetTop - main.offsetTop) - 8;
+  for (let i = 0; i < 12 && t.offsetHeight > avail() && k > .55; i++) { k -= .05; main.style.setProperty('--fit', k.toFixed(2)); }
+}
 const MOVES = {}; let PREVPOS = null;
 function trackMoves(s) {
   const now = Date.now(), cur = {};
