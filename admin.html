@@ -105,12 +105,13 @@
       <div style="border:2px solid var(--gold);border-radius:12px;padding:12px;margin-bottom:12px">
         <div style="font-weight:800;color:var(--gold);margin-bottom:6px">Scoring &amp; flights</div>
         <div class="row">
-          <div><label>Handicaps</label><select id="ssScoring"><option value="gross">Gross only</option><option value="net">Pops inside flights (net within each flight)</option></select></div>
+          <div><label>Handicaps</label><select id="ssScoring"><option value="gross">Gross only</option><option value="net">Pops inside flights (net within each flight)</option><option value="gap">Pops from the gap at the turn (inside flights)</option></select></div>
+          <div id="gapWrap"><label>Pops for the gap</label><select id="ssGapPct"><option value="100">Full gap</option><option value="75">75% of the gap</option><option value="50">Half the gap</option></select></div>
           <div><label>Flights</label><select id="ssFlightAfter9"><option value="0">Set by me (Flight column)</option><option value="2">Flight after 9 holes: 2 flights</option><option value="3">Flight after 9 holes: 3 flights</option><option value="4">Flight after 9 holes: 4 flights</option></select></div>
         </div>
         <label style="margin-top:8px">Flight names <span style="color:var(--muted);font-weight:400">(optional, e.g. A = Championship)</span></label>
         <div class="row" id="flightNames"></div>
-        <p style="color:var(--muted);font-size:13px;margin:6px 0 0">Pops: enter each team's handicap in the Hcp column below. Once the field is in flights, each flight is ranked on net (pops on the hardest holes by stroke index); before that it's gross.
+        <p style="color:var(--muted);font-size:13px;margin:6px 0 0">Gap at the turn: when every team has 9 in, each team gets pops for how far it trails its flight's leader, spread over its back 9 on the hardest holes. Handicap pops: enter each team's handicap in the Hcp column below. Once the field is in flights, each flight is ranked on net (pops on the hardest holes by stroke index); before that it's gross.
           Flight after 9: once every team has 9 holes in, the field splits by its gross 9-hole score and the leaderboard and boards group by flight.</p>
       </div>
       <div class="row">
@@ -189,7 +190,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291302"></script>
+<script src="common.js?v=202612291305"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -277,7 +278,8 @@ function fill(state) {
   $('evMode').value = e.scoreMode || 'self';
   // Start setup remembers its settings with the event
   const ss = e.startSetup || {};
-  $('ssScoring').value = ss.scoring === 'net' ? 'net' : 'gross'; $('ssFlightAfter9').value = String(ss.flightAfter9 || 0);
+  $('ssScoring').value = ['net', 'gap'].includes(ss.scoring) ? ss.scoring : 'gross'; $('ssGapPct').value = String(ss.gapPct || 100);
+  $('gapWrap').style.display = $('ssScoring').value === 'gap' ? '' : 'none'; $('ssScoring').onchange = () => { $('gapWrap').style.display = $('ssScoring').value === 'gap' ? '' : 'none'; }; $('ssFlightAfter9').value = String(ss.flightAfter9 || 0);
   $('flightNames').innerHTML = 'ABCD'.split('').map(f => `<div><label>Flight ${f}</label><input data-fn="${f}" value="${esc((ss.flightNames || {})[f] || '')}" placeholder="Flight ${f}"></div>`).join('');
   for (const k of ['sgPer', 'sgDouble', 'tgFirst', 'tgGap', 'tgPer', 'tgOrder']) if (ss[k] !== undefined && ss[k] !== null) $(k).value = ss[k];
   if (ss.tgSplit !== undefined) $('tgSplit').checked = !!ss.tgSplit;
@@ -530,7 +532,7 @@ async function saveAll() {
       skins: $('evSkins').checked, carryover: $('evCarry').checked,
       skinValue: +$('evSkinVal').value || 0, requireTeamCode: $('evCode').checked,
       scoreMode: $('evMode').value, startType: $('evStart').value,
-      startSetup: { scoring: $('ssScoring').value, flightAfter9: +$('ssFlightAfter9').value || 0, flightNames: Object.fromEntries([...document.querySelectorAll('[data-fn]')].map(i => [i.dataset.fn, i.value.trim()]).filter(x => x[1])), sgPer: $('sgPer').value, sgDouble: $('sgDouble').value, tgFirst: $('tgFirst').value, tgGap: $('tgGap').value, tgPer: $('tgPer').value, tgOrder: $('tgOrder').value, tgSplit: $('tgSplit').checked },
+      startSetup: { scoring: $('ssScoring').value, gapPct: +$('ssGapPct').value || 100, flightAfter9: +$('ssFlightAfter9').value || 0, flightNames: Object.fromEntries([...document.querySelectorAll('[data-fn]')].map(i => [i.dataset.fn, i.value.trim()]).filter(x => x[1])), sgPer: $('sgPer').value, sgDouble: $('sgDouble').value, tgFirst: $('tgFirst').value, tgGap: $('tgGap').value, tgPer: $('tgPer').value, tgOrder: $('tgOrder').value, tgSplit: $('tgSplit').checked },
       rounds: +$('evRounds').value || 1, currentRound: D.event.currentRound || 1,
     },
     // blank team rows are saved as open spots so the slot (and its tee time) is kept

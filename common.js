@@ -232,7 +232,28 @@ function finishBoard(s) {
   }
   // Pops count inside flights only: once the field has 2+ flights, each flight is ranked on net
   const flighted = new Set(s.leaderboard.map(r => r.flight).filter(Boolean)).size > 1;
-  s.event.netNow = popsOn && flighted;
+  // "Gap" pops: at the turn, each team gets pops equal to how far it trails its flight's leader (times the %),
+  // spread over its back nine on the hardest holes by stroke index.
+  if (st.scoring === 'gap' && flighted) {
+    const pct = (+st.gapPct || 100) / 100, nine9 = r => { const start = +r.startHole || 1; let tot = 0, cnt = 0;
+      for (let k = 0; k < 9; k++) { const h = ((start - 1 + k) % 18) + 1, sc = r.holes[String(h)]; if (sc) { tot += sc - pars[h - 1]; cnt++; } }
+      return cnt === 9 ? tot : null; };
+    const turn = new Map(s.leaderboard.map(r => [r, nine9(r)]));
+    if ([...turn.values()].every(v => v !== null)) {
+      const best = {}; for (const [r, v] of turn) best[r.flight] = Math.min(best[r.flight] ?? v, v);
+      for (const [r, v] of turn) {
+        const g = Math.max(0, Math.round((v - best[r.flight]) * pct)), start = +r.startHole || 1;
+        const back = Array.from({ length: 9 }, (_, k) => ((start - 1 + 9 + k) % 18) + 1);
+        const order = back.slice().sort((a, b) => ((si && si[a - 1]) || a) - ((si && si[b - 1]) || b));
+        r.pops = Array(18).fill(0);
+        order.forEach((h, i) => { r.pops[h - 1] = Math.floor(g / 9) + (i < g % 9 ? 1 : 0); });
+        r.turnGap = g;
+        let p = 0; for (const h of back) if (r.holes[String(h)]) p += r.pops[h - 1];
+        r.netToPar = r.grossToPar - p;
+      }
+      s.event.netNow = true;
+    }
+  } else s.event.netNow = popsOn && flighted;
   s.event.scoring = s.event.netNow ? 'net' : 'gross';
   if (s.event.netNow) {
     for (const r of s.leaderboard) r.toPar = r.netToPar;
