@@ -526,7 +526,9 @@ async function refreshExtras(force) {
   if (force || !$('mPrice').dataset.set) {
     $('mOn').checked = !!m.enabled; $('mPrice').value = m.price ?? 10; $('mMax').value = m.maxPerTeam ?? 4; $('mPrice').dataset.set = 1;
   }
-  const rows = XS.leaderboard.slice().sort((a, b) => a.name.localeCompare(b.name));
+  // Same order as the team list (start order), open spots left out
+  const order = Object.fromEntries(XS.teams.map((t, i) => [t.id, i]));
+  const rows = XS.leaderboard.slice().sort((a, b) => (order[a.id] ?? 999) - (order[b.id] ?? 999));
   $('mullRows').innerHTML = rows.map(r => `<tr><td>${esc(r.name)}</td>
     <td style="text-align:center;white-space:nowrap"><button class="ghost" style="padding:4px 10px" onclick="sold('${r.id}',${r.mull.bought - 1})">−</button>
       <b style="display:inline-block;min-width:26px">${r.mull.bought}</b>
@@ -555,6 +557,24 @@ function drawPrizeRows(pz) {
 function prizeRowUI(h) {
   const t = document.querySelector(`[data-pz="${h}"][data-k=type]`).value;
   document.querySelector(`[data-pz="${h}"][data-k=mode]`).style.visibility = t === 'custom' ? '' : 'hidden';
+}
+function drawLeaders(pz) {
+  const hs = Object.keys(pz).sort((a, b) => a - b);
+  $('leaderRows').innerHTML = hs.length ? hs.map(h => { const p = pz[h];
+    return `<div class="row" style="margin-top:6px;align-items:end">
+      <div><label>#${h} ${esc(prizeName(p))}</label><input id="ldr-${h}" value="${esc(p.leader || '')}" placeholder="Name"></div>
+      <div><label>${{ 'yd-high': 'Distance', 'yd-low': 'Distance', 'ft-low': 'Distance from pin', 'ft-high': 'Distance', ace: 'Note' }[prizeKind(p)] || 'Result'}</label><input id="msr-${h}" value="${esc(p.measure || '')}" placeholder="${prizeKind(p).startsWith('yd') ? '285 yds' : prizeKind(p).startsWith('ft') ? "4' 3&quot;" : ''}"></div>
+      <button class="ghost" style="max-width:120px" onclick="setLeader('${h}')">Update</button></div>`; }).join('') : 'Set up a prize above first.';
+}
+async function saveMullSettings() {
+  try { await extras('mulligan_settings', { enabled: $('mOn').checked, price: $('mPrice').value, maxPerTeam: $('mMax').value });
+    $('mullMsg').textContent = 'Saved ✓'; $('mullMsg').className = 'msg ok'; refreshExtras(true); }
+  catch (e) { $('mullMsg').textContent = e.message; $('mullMsg').className = 'msg err'; }
+}
+async function sold(teamId, n) {
+  if (n < 0) return;
+  try { await extras('mulligan_sold', { teamId, bought: n }); $('mullMsg').textContent = ''; refreshExtras(); }
+  catch (e) { $('mullMsg').textContent = e.message; $('mullMsg').className = 'msg err'; }
 }
 async function savePrizes() {
   const pz = {};
