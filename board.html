@@ -395,6 +395,58 @@ function trackMoves(s) {
 function moveFor(r) { const m = MOVES[r.id]; if (!m || Date.now() > m.until) return null; return { d: m.d, fresh: Date.now() - m.at < 3000 }; }
 function moveTag(r) { const m = moveFor(r); return m ? `<span class="mv ${m.d > 0 ? 'up' : 'down'}">${m.d > 0 ? '&#9650;' : '&#9660;'}${Math.abs(m.d)}</span>` : ''; }
 
+// Satellite hole map: real imagery turned so the tee is at the bottom and the green at the top. ?map=draw keeps the drawn map.
+const SAT = qs('map', 'sat') !== 'draw';
+const SAT_URL = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+function satMap(h, g) {
+  if (!SAT || !g || !g.line || g.line.length < 2) return null;
+  const lat0 = g.line[0][0], kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  const m = p => [p[1] * kx, -p[0] * ky];
+  const A = m(g.line[0]), B = m(g.line[g.line.length - 1]);
+  const ang = Math.atan2(B[0] - A[0], -(B[1] - A[1]));
+  const c = Math.cos(-ang), sn = Math.sin(-ang);
+  const rot = p => { const q = m(p), x = q[0] - A[0], y = q[1] - A[1]; return [x * c - y * sn, x * sn + y * c]; };
+  const core = [g.line, g.green || [], ...(g.tees || [])].flat().map(rot);
+  const x0 = Math.min(...core.map(p => p[0])), x1 = Math.max(...core.map(p => p[0]));
+  const y0 = Math.min(...core.map(p => p[1])), y1 = Math.max(...core.map(p => p[1]));
+  const sc = Math.min(222 / (y1 - y0 + 50), 210 / (x1 - x0 + 70)); // svg units per metre, same both ways
+  const ox = 130 - (x0 + x1) / 2 * sc, oy = 164 - (y0 + y1) / 2 * sc;
+  const XY = p => { const r = rot(p); return [r[0] * sc + ox, r[1] * sc + oy]; };
+  // Which tiles cover the card: map its corners back to lat/lng
+  const back = (X, Y) => { const rx = (X - ox) / sc, ry = (Y - oy) / sc, cb = Math.cos(ang), sb = Math.sin(ang);
+    const x = rx * cb - ry * sb + A[0], y = rx * sb + ry * cb + A[1]; return [-y / ky, x / kx]; };
+  const corners = [back(0, 0), back(260, 0), back(0, 300), back(260, 300)];
+  const mpu = 1 / sc, z = mpu < 1.6 ? 18 : 17; // about 1-2 photo pixels per screen pixel on a TV
+  const n = 2 ** z, tx = lng => (lng + 180) / 360 * n;
+  const ty = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n; };
+  const tlat = y => { const k = Math.PI - 2 * Math.PI * y / n; return 180 / Math.PI * Math.atan(Math.sinh(k)); };
+  const xs = corners.map(p => tx(p[1])), ys = corners.map(p => ty(p[0]));
+  const X0 = Math.floor(Math.min(...xs)), X1 = Math.floor(Math.max(...xs)), Y0 = Math.floor(Math.min(...ys)), Y1 = Math.floor(Math.max(...ys));
+  if ((X1 - X0 + 1) * (Y1 - Y0 + 1) > 48) return null;
+  let tiles = '';
+  for (let X = X0; X <= X1; X++) for (let Y = Y0; Y <= Y1; Y++) {
+    const w = X / n * 360 - 180, e = (X + 1) / n * 360 - 180, nn = tlat(Y), ss = tlat(Y + 1);
+    const p = m([nn, w]), q = m([ss, e]);
+    tiles += `<image href="${SAT_URL(z, X, Y)}" x="${p[0].toFixed(2)}" y="${p[1].toFixed(2)}" width="${(q[0] - p[0] + .3).toFixed(2)}" height="${(q[1] - p[1] + .3).toFixed(2)}" preserveAspectRatio="none"/>`;
+  }
+  const grp = `translate(${ox.toFixed(2)} ${oy.toFixed(2)}) scale(${sc.toFixed(5)}) rotate(${(-ang * 180 / Math.PI).toFixed(3)}) translate(${(-A[0]).toFixed(2)} ${(-A[1]).toFixed(2)})`;
+  const pts = g.line.map(XY), ln = pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+  const pin = pts[pts.length - 1], t0 = pts[0];
+  return `<svg viewBox="0 0 260 300" role="img" aria-label="Hole ${h} satellite view">
+    <defs><clipPath id="hc${h}"><rect x="6" y="6" width="248" height="288" rx="22"/></clipPath></defs>
+    <rect x="6" y="6" width="248" height="288" rx="22" fill="#2f5230"/>
+    <g clip-path="url(#hc${h})">
+      <g transform="${grp}">${tiles}</g>
+      <rect x="6" y="6" width="248" height="288" fill="rgba(10,20,10,.12)"/>
+      <path d="M${ln}" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="3.4" stroke-linejoin="round"/>
+      <path d="M${ln}" fill="none" stroke="#f3ead7" stroke-width="1.8" stroke-dasharray="5 5" stroke-linejoin="round"/>
+      <circle cx="${t0[0].toFixed(1)}" cy="${t0[1].toFixed(1)}" r="5" fill="#c9a24a" stroke="#111" stroke-width="1.2"/>
+      <line x1="${pin[0].toFixed(1)}" y1="${pin[1].toFixed(1)}" x2="${pin[0].toFixed(1)}" y2="${(pin[1] - 30).toFixed(1)}" stroke="#f3ead7" stroke-width="2.4"/>
+      <path d="M${pin[0].toFixed(1)} ${(pin[1] - 30).toFixed(1)} l16 6 -16 6z" fill="#c9a24a" stroke="#111" stroke-width=".6"/>
+    </g>
+    <rect x="6" y="6" width="248" height="288" rx="22" fill="none" stroke="rgba(201,162,74,.4)" stroke-width="1.5"/>
+  </svg>`;
+}
 function holeMap(h, g, par) {
   // Real hole from map data (OpenStreetMap or traced): turned so the tee is at the bottom and the green at the top.
   if (!g || !g.line || g.line.length < 2) return null;
@@ -494,7 +546,7 @@ function renderCard(s) {
   }
   const html = `<div class="hc-head"><div class="l">THE HOLE</div><div class="l" style="color:var(--muted);letter-spacing:.12em">${esc(s.event.course && s.event.course.name || '')}</div></div>
     <div class="hc-stats"><div><b>${esc(String(par))}</b><span>PAR</span></div><div><b>${y ? esc(String(parseInt(y))) : '–'}</b><span>YARDS</span></div><div><b>${si || '–'}</b><span>HCP</span></div></div>
-    <div class="hc-art">${holeMap(h, geoFor(s.event.course, h), par) || holeArt(h, par, y)}</div>${(geoFor(s.event.course, h) || {}).src === 'osm' ? '<div class="hc-src">Map data © OpenStreetMap contributors</div>' : ''}
+    <div class="hc-art">${satMap(h, geoFor(s.event.course, h)) || holeMap(h, geoFor(s.event.course, h), par) || holeArt(h, par, y)}</div>${SAT && geoFor(s.event.course, h) ? '<div class="hc-src">Imagery © Esri, Maxar, Earthstar Geographics</div>' : (geoFor(s.event.course, h) || {}).src === 'osm' ? '<div class="hc-src">Map data © OpenStreetMap contributors</div>' : ''}
     <div class="hc-today">${today}</div>
     <div class="hc-foot">${MARK}<span>Foretally</span><small style="font-weight:500;opacity:.8">· mulliganoutfitters.golf</small></div>`;
   const el = document.getElementById('holeCard');
