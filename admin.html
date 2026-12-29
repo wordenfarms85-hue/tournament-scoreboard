@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin</title>
 <link rel="stylesheet" href="style.css?v=202612231025">
+<style>.realHide { display: none !important; }</style>
 </head>
 <body>
 <header class="top"><h1>Admin</h1><a href="events.html">Home</a></header>
@@ -238,15 +239,6 @@ async function loadAnn(del, all) {
 
 let picker = null;
 function fill(state) {
-  // Real events start from scratch: no demo tools, just a Start over box at the bottom
-  if (!state.event.isDemo) {
-    const c = $('testCard');
-    if (c && !c.dataset.real) {
-      c.dataset.real = 1; c.querySelector('h2').textContent = 'Start over';
-      c.querySelectorAll('[data-demo]').forEach(e => e.style.display = 'none');
-      c.parentNode.insertBefore(c, $('saveBar'));
-    }
-  }
   loadAnn();
   const ref = state.event.course || {};
   if (!picker) picker = mountCoursePicker($('coursePicker'), { kind: 'event', slug: EVENT, pin: () => PIN, current: ref,
@@ -597,7 +589,14 @@ setInterval(() => { if ($('panel').style.display !== 'none') { refreshDisputes()
 
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 if (PIN) signIn();
-if (EVENT) api.state().then(st => { if (st.event.isDemo) { $('demoHint').style.display = ''; if (!$('pin').value) $('pin').value = '1234'; } }).catch(() => {});
+// Real events start from scratch: no demo tools, just a Start over box at the bottom
+function realMode() {
+  const c = $('testCard'); if (!c || c.dataset.real) return;
+  c.dataset.real = 1; c.querySelector('h2').textContent = 'Start over';
+  c.querySelectorAll('[data-demo]').forEach(e => e.classList.add('realHide'));
+  c.parentNode.insertBefore(c, $('saveBar'));
+}
+if (EVENT) api.state().then(st => { if (!st.event.isDemo) realMode(); if (st.event.isDemo) { $('demoHint').style.display = ''; if (!$('pin').value) $('pin').value = '1234'; } }).catch(() => {});
 </script>
 <script src="assets/hit.js" defer></script>
 <script>
