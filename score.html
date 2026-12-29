@@ -59,7 +59,11 @@
         <div><label>Player</label><input id="pzName" placeholder="Name" autocomplete="off"></div>
         <div class="pz-ft"><label>Feet</label><input id="pzFt" type="number" inputmode="numeric" min="0" max="300"></div>
         <div class="pz-ft"><label>Inches</label><input id="pzIn" type="number" inputmode="numeric" min="0" max="11"></div>
-        <div class="pz-yd"><label>Yards</label><input id="pzYd" type="number" inputmode="numeric" min="1" max="450"></div>
+        <div class="pz-yd"><label>Yards</label><input id="pzYd" type="number" inputmode="numeric" min="1" max="450" oninput="PZ_ACC=null"></div>
+      </div>
+      <div class="pz-yd" style="margin-top:8px">
+        <div class="btns"><button class="ghost" onclick="markTee()">📍 I'm on the tee</button><button class="ghost" onclick="markDrive()">📍 Mark my drive</button></div>
+        <div id="pzGps" style="font-size:13px;color:var(--muted);margin-top:4px">GPS measures it: tap on the tee before you hit, then again standing at your ball.</div>
       </div>
       <button class="ghost" id="pzBtn" onclick="postPrize()" style="margin-top:8px">Submit</button>
       <div class="msg" id="pzMsg"></div>
@@ -245,12 +249,56 @@ function drawPrizeBox(t, p) {
   $('prizeTitle').textContent = p.type === 'hio' ? 'Made a hole in one? 🎉' : prizeName(p) + ': enter your best';
   $('pzBtn').textContent = p.type === 'hio' ? 'We made an ace!' : 'Submit ' + (p.type === 'ld' ? 'drive' : 'distance');
 }
+// GPS longest drive: best fix over a few seconds; refuse a weak signal
+let PZ_ACC = null;
+function gpsFix(maxMs = 9000) {
+  return new Promise((ok, no) => {
+    if (!navigator.geolocation) return no(new Error('This phone has no GPS in the browser'));
+    let best = null; const t0 = Date.now();
+    const w = navigator.geolocation.watchPosition(p => {
+      const f = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+      if (!best || f.acc < best.acc) best = f;
+      $('pzGps').textContent = `Getting a GPS fix… ±${Math.round(best.acc * 1.094)} yds`;
+      if (best.acc <= 4 || Date.now() - t0 > maxMs) { navigator.geolocation.clearWatch(w); ok(best); }
+    }, e => { navigator.geolocation.clearWatch(w); no(new Error(e.code === 1 ? 'Location is blocked. Allow location for this site in your browser settings.' : "Can't get a GPS fix right now.")); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: maxMs + 2000 });
+    setTimeout(() => { if (best) { navigator.geolocation.clearWatch(w); ok(best); } }, maxMs + 500);
+  });
+}
+const teeKey = () => 'ldTee:' + EVENT + ':' + curRound() + ':' + hole;
+async function markTee() {
+  try {
+    const f = await gpsFix();
+    if (f.acc > 8) { $('pzGps').textContent = `GPS is weak right now (±${Math.round(f.acc * 1.094)} yds). Hold still in the open and tap again.`; return; }
+    sessionStorage.setItem(teeKey(), JSON.stringify(f));
+    $('pzGps').textContent = `Tee marked ✓ (±${Math.round(f.acc * 1.094)} yds). Hit away, then tap Mark my drive at your ball.`;
+  } catch (e) { $('pzGps').textContent = e.message; }
+}
+async function markDrive() {
+  let tee = null, from = 'the tee you marked';
+  try { tee = JSON.parse(sessionStorage.getItem(teeKey()) || 'null'); } catch (e) {}
+  if (!tee) {
+    const g = S.event.course && S.event.course.geo && S.event.course.geo[hole - 1];
+    if (g && g.line && g.line.length) { tee = { lat: g.line[0][0], lng: g.line[0][1], acc: 8 }; from = 'the tee on the course map'; }
+  }
+  if (!tee) { $('pzGps').textContent = "Tap I'm on the tee first (this course has no tee on the map yet)."; return; }
+  try {
+    const f = await gpsFix();
+    if (f.acc > 8) { $('pzGps').textContent = `GPS is weak right now (±${Math.round(f.acc * 1.094)} yds). Hold still and tap again.`; return; }
+    const yd = Math.round(yardsBetween({ lat: tee.lat, lng: tee.lng }, { lat: f.lat, lng: f.lng }));
+    if (yd < 80 || yd > 450) { $('pzGps').textContent = `That measured ${yd} yds from ${from} – that doesn't look right. Mark the tee again before the next drive.`; return; }
+    PZ_ACC = Math.sqrt(f.acc * f.acc + (tee.acc || 0) * (tee.acc || 0)) * 1.094;
+    $('pzYd').value = yd;
+    $('pzGps').textContent = `${yd} yds ±${Math.round(PZ_ACC)} from ${from}. Check the name and tap Submit drive.`;
+  } catch (e) { $('pzGps').textContent = e.message; }
+}
 async function postPrize() {
   const t = target(), p = S.event.prizes[hole], msg = $('pzMsg');
   if (p.type === 'hio' && !confirm('Record a hole in one on #' + hole + '?')) return;
   try {
     const r = await rpc('post_prize', { p_slug: EVENT, p_team: t.id, p_code: $('code').value, p_hole: hole, p_player: $('pzName').value,
-      p_feet: +$('pzFt').value || null, p_inches: +$('pzIn').value || null, p_yards: +$('pzYd').value || null });
+      p_feet: +$('pzFt').value || null, p_inches: +$('pzIn').value || null, p_yards: +$('pzYd').value || null, p_acc: p.type === 'ld' ? PZ_ACC : null });
+    PZ_ACC = null;
     msg.textContent = r.leader ? `🏆 ${r.measure} – you're the leader! It's on the boards.` : `Recorded ${r.measure}. Not the leader – keep swinging.`;
     msg.className = 'msg ok';
     ['pzFt', 'pzIn', 'pzYd'].forEach(id => $(id).value = '');
