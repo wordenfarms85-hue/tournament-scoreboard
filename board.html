@@ -86,6 +86,7 @@
   .hc-stats span { font-size: 1.6vh; letter-spacing: .18em; color: var(--muted); font-weight: 700; }
   .hc-art { flex: 1; min-height: 0; display: flex; justify-content: center; }
   .hc-art svg { height: 100%; max-width: 100%; }
+  .hc-src { font-size: 1.1vh; color: var(--muted); text-align: center; opacity: .7; }
   .hc-today { font-size: 2.2vh; color: #e7dfca; text-align: center; }
   .hc-today b { color: var(--gold); }
   .hc-foot { display: flex; align-items: center; justify-content: center; gap: .6vw; font: 700 1.7vh Georgia, serif; color: #cfc6ad; opacity: .85; }
@@ -122,7 +123,7 @@
     body.v2 .bd-body { flex-direction: column; }
     body.v2 .bd-card { order: -1; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 1vh 3vw;
       padding: 1.2vh 3vw; border-left: 0; border-bottom: 1px solid rgba(201,162,74,.28); }
-    body.v2 .hc-head, body.v2 .hc-art, body.v2 .hc-foot { display: none; }
+    body.v2 .hc-head, body.v2 .hc-art, body.v2 .hc-foot, body.v2 .hc-src { display: none; }
     body.v2 .hc-stats { flex: 1; gap: 2vw; }
     body.v2 .hc-stats b { font-size: 6vw; } body.v2 .hc-stats span { font-size: 2.6vw; }
     body.v2 .hc-today { width: 100%; font-size: 3.4vw; }
@@ -150,7 +151,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
-<script src="courses.js?v=202612231025"></script>
+<script src="courses.js?v=202612282100"></script>
 <script src="common.js?v=202612282000"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
@@ -394,6 +395,47 @@ function trackMoves(s) {
 function moveFor(r) { const m = MOVES[r.id]; if (!m || Date.now() > m.until) return null; return { d: m.d, fresh: Date.now() - m.at < 3000 }; }
 function moveTag(r) { const m = moveFor(r); return m ? `<span class="mv ${m.d > 0 ? 'up' : 'down'}">${m.d > 0 ? '&#9650;' : '&#9660;'}${Math.abs(m.d)}</span>` : ''; }
 
+function holeMap(h, g) {
+  // Real hole from map data (OpenStreetMap or traced): turned so the tee is at the bottom and the green at the top.
+  if (!g || !g.line || g.line.length < 2) return null;
+  const lat0 = g.line[0][0], kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
+  const m = p => [p[1] * kx, -p[0] * ky];
+  const A = m(g.line[0]), B = m(g.line[g.line.length - 1]);
+  const ang = Math.atan2(B[0] - A[0], -(B[1] - A[1])); // heading from tee to green
+  const c = Math.cos(-ang), s = Math.sin(-ang);
+  const rot = p => { const q = m(p), x = q[0] - A[0], y = q[1] - A[1]; return [x * c - y * s, x * s + y * c]; };
+  const core = [g.line, g.green || [], ...(g.tees || []), ...(g.fairway || [])].flat().map(rot);
+  let x0 = Math.min(...core.map(p => p[0])), x1 = Math.max(...core.map(p => p[0]));
+  let y0 = Math.min(...core.map(p => p[1])), y1 = Math.max(...core.map(p => p[1]));
+  x0 = Math.min(x0, -30); x1 = Math.max(x1, 30); // keep room for the rough either side
+  const W = 210, H = 236;
+  const ky2 = H / Math.max(y1 - y0, 40), kx2 = Math.min(W / (x1 - x0), ky2 * 1.8); // widen a little, like a yardage book
+  const ox = 130 - (x0 + x1) / 2 * kx2, oy = 162 - (y0 + y1) / 2 * ky2;
+  const XY = p => { const r = rot(p); return [r[0] * kx2 + ox, r[1] * ky2 + oy]; };
+  const P = p => XY(p).map(v => v.toFixed(1)).join(' ');
+  const rough = `<path d="M${g.line.map(P).join('L')}" fill="none" stroke="#3d6a3a" stroke-width="${Math.min(52 * kx2, 64).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const poly = (ps, fill, extra = '') => ps && ps.length > 2 ? `<path d="M${ps.map(P).join('L')}Z" fill="${fill}" ${extra}/>` : '';
+  const all = (list, fill, extra) => (list || []).map(ps => poly(ps, fill, extra)).join('');
+  const pin = P(g.line[g.line.length - 1]).split(' ').map(Number);
+  const ln = g.line.map(P).join('L');
+  return `<svg viewBox="0 0 260 300" role="img" aria-label="Hole ${h} layout">
+    <defs><clipPath id="hc${h}"><rect x="6" y="6" width="248" height="288" rx="22"/></clipPath>
+      <radialGradient id="grn${h}"><stop offset="0" stop-color="#a3df82"/><stop offset="1" stop-color="#6db552"/></radialGradient></defs>
+    <rect x="6" y="6" width="248" height="288" rx="22" fill="#2f5230"/>
+    <g clip-path="url(#hc${h})">
+      ${rough}
+      ${all(g.water, '#3c7aa0', 'stroke="#6aa7c9" stroke-width="1"')}
+      ${all(g.fairway, '#5e9c4c', 'stroke="#6fae5b" stroke-width="1"')}
+      ${all(g.tees, '#7cc061', 'stroke="#f3ead7" stroke-width="1.2"')}
+      ${poly(g.green, `url(#grn${h})`, 'stroke="#b9eb9b" stroke-width="1"')}
+      ${all(g.bunkers, '#e6d3a1')}
+      <path d="M${ln}" fill="none" stroke="rgba(243,234,215,.55)" stroke-width="1.6" stroke-dasharray="5 5"/>
+      <line x1="${pin[0]}" y1="${pin[1]}" x2="${pin[0]}" y2="${pin[1] - 30}" stroke="#f3ead7" stroke-width="2.4"/>
+      <path d="M${pin[0]} ${pin[1] - 30} l16 6 -16 6z" fill="#c9a24a"/>
+    </g>
+    <rect x="6" y="6" width="248" height="288" rx="22" fill="none" stroke="rgba(201,162,74,.4)" stroke-width="1.5"/>
+  </svg>`;
+}
 function holeArt(h, par, yards) {
   // Stylised hole drawing (not to scale): tee at the bottom, green at the top, dogleg picked from the hole number.
   const dir = [0, 1, -1][h % 3], len = par >= 5 ? 1 : par === 4 ? .85 : .55;
@@ -424,6 +466,7 @@ function holeArt(h, par, yards) {
     <rect x="6" y="6" width="248" height="288" rx="22" fill="none" stroke="rgba(201,162,74,.4)" stroke-width="1.5"/>
   </svg>`;
 }
+function geoFor(c, h) { return c && c.geo ? c.geo[h - 1] || null : null; }
 const MARK = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#c9a24a" stroke-width="6"/><path d="M50 4v16M50 80v16M4 50h16M80 50h16" stroke="#c9a24a" stroke-width="6" stroke-linecap="round"/><path d="M50 70V27" stroke="#f3ead7" stroke-width="6" stroke-linecap="round"/><path d="M52 27l17 6.5L52 40z" fill="#c9a24a"/></svg>';
 function renderCard(s) {
   if (!V2) return;
@@ -437,7 +480,7 @@ function renderCard(s) {
   }
   const html = `<div class="hc-head"><div class="l">THE HOLE</div><div class="l" style="color:var(--muted);letter-spacing:.12em">${esc(s.event.course && s.event.course.name || '')}</div></div>
     <div class="hc-stats"><div><b>${esc(String(par))}</b><span>PAR</span></div><div><b>${y ? esc(String(parseInt(y))) : '–'}</b><span>YARDS</span></div><div><b>${si || '–'}</b><span>HCP</span></div></div>
-    <div class="hc-art">${holeArt(h, par, y)}</div>
+    <div class="hc-art">${holeMap(h, geoFor(s.event.course, h)) || holeArt(h, par, y)}</div>${(geoFor(s.event.course, h) || {}).src === 'osm' ? '<div class="hc-src">Map data © OpenStreetMap contributors</div>' : ''}
     <div class="hc-today">${today}</div>
     <div class="hc-foot">${MARK}<span>Foretally</span><small style="font-weight:500;opacity:.8">· mulliganoutfitters.golf</small></div>`;
   const el = document.getElementById('holeCard');

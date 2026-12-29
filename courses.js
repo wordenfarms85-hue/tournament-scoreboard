@@ -24,7 +24,8 @@ async function courseInfo(ref) {
     const tee = (c.tees || []).find(t => t.name === ref.tee) || (c.tees || [])[0] || null;
     return { id: c.id, name: c.name, holes: c.holes, tee: tee ? tee.name : '', yards: tee ? tee.yards : null,
       rating: tee ? tee.rating : null, slope: tee ? tee.slope : null, si: c.si, pars: c.pars, verified: c.verified,
-      greens: Array.from({ length: 18 }, (_, i) => { const g = c.greens || []; return g[i] || (c.holes == 9 ? g[i % 9] : null) || null; }) };
+      greens: Array.from({ length: 18 }, (_, i) => { const g = c.greens || []; return g[i] || (c.holes == 9 ? g[i % 9] : null) || null; }),
+      geo: c.holes_geo ? Array.from({ length: 18 }, (_, i) => { const g = c.holes_geo; return g[i] || (c.holes == 9 ? g[i % 9] : null) || null; }) : null };
   } catch (e) { return null; }
 }
 function greenFor(info, hole) { return info && info.greens ? info.greens[hole - 1] || null : null; }
