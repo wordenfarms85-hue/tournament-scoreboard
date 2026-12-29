@@ -518,6 +518,27 @@ $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 if (PIN) signIn();
 if (EVENT) api.state().then(st => { if (st.event.isDemo) { $('demoHint').style.display = ''; if (!$('pin').value) $('pin').value = '1234'; } }).catch(() => {});
 </script>
-<script src="assets/hit.js" defer></script>
+<script src="assets/hit.js" defer>
+// Jump menu: one tap to any section of admin
+(function () {
+  const panel = $('panel'); if (!panel) return;
+  const nav = document.createElement('div');
+  nav.style.cssText = 'position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:8px 0;background:var(--bg,#0e1b14);margin-bottom:8px;-webkit-overflow-scrolling:touch';
+  const build = () => {
+    nav.innerHTML = '';
+    panel.querySelectorAll('.card > h2').forEach((h, i) => {
+      if (h.closest('.card').style.display === 'none') return;
+      const id = h.id || (h.id = 'sec' + i);
+      const a = document.createElement('a'); a.href = '#' + id;
+      a.textContent = h.textContent.replace(/\(.*\)/, '').trim() === 'Event' ? 'Event (shotgun / tee times)' : h.textContent.replace(/\(.*\)/, '').trim();
+      a.style.cssText = 'flex:none;padding:6px 12px;border-radius:99px;border:1px solid rgba(201,162,74,.45);color:var(--gold,#c9a24a);text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap';
+      a.onclick = e => { e.preventDefault(); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      nav.appendChild(a);
+    });
+  };
+  panel.prepend(nav);
+  build(); setTimeout(build, 1500); setTimeout(build, 4000);
+})();
+</script>
 </body>
 </html>
