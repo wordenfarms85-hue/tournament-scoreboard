@@ -105,13 +105,13 @@
       <div style="border:2px solid var(--gold);border-radius:12px;padding:12px;margin-bottom:12px">
         <div style="font-weight:800;color:var(--gold);margin-bottom:6px">Scoring &amp; flights</div>
         <div class="row">
-          <div><label>Leaderboard</label><select id="ssScoring"><option value="gross">Gross</option><option value="net">Net (handicap pops)</option></select></div>
+          <div><label>Handicaps</label><select id="ssScoring"><option value="gross">Gross only</option><option value="net">Pops inside flights (net within each flight)</option></select></div>
           <div><label>Flights</label><select id="ssFlightAfter9"><option value="0">Set by me (Flight column)</option><option value="2">Flight after 9 holes: 2 flights</option><option value="3">Flight after 9 holes: 3 flights</option><option value="4">Flight after 9 holes: 4 flights</option></select></div>
         </div>
         <label style="margin-top:8px">Flight names <span style="color:var(--muted);font-weight:400">(optional, e.g. A = Championship)</span></label>
         <div class="row" id="flightNames"></div>
-        <p style="color:var(--muted);font-size:13px;margin:6px 0 0">Net: enter each team's handicap in the Hcp column below. Pops go on the hardest holes by the course's stroke index.
-          Flight after 9: once every team has 9 holes in, the field splits by its 9-hole score (net if net) and the leaderboard and boards group by flight.</p>
+        <p style="color:var(--muted);font-size:13px;margin:6px 0 0">Pops: enter each team's handicap in the Hcp column below. Once the field is in flights, each flight is ranked on net (pops on the hardest holes by stroke index); before that it's gross.
+          Flight after 9: once every team has 9 holes in, the field splits by its gross 9-hole score and the leaderboard and boards group by flight.</p>
       </div>
       <div class="row">
         <div><label>Event name</label><input id="evName"></div>
@@ -189,7 +189,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291300"></script>
+<script src="common.js?v=202612291302"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);

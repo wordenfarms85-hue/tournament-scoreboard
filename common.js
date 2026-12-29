@@ -208,7 +208,7 @@ function popsFor(hcp, si) {
 function flightName(s, f) { const n = ((s.event.setup || {}).flightNames || {})[f]; return n || (f ? 'Flight ' + f : ''); }
 // Net scores and flights after the course is known. Net replaces to-par on every board when the event is set to net.
 function finishBoard(s) {
-  const st = s.event.setup || {}, si = s.event.course && s.event.course.si, pars = s.event.pars, net = st.scoring === 'net' || st.scoring === 'both';
+  const st = s.event.setup || {}, si = s.event.course && s.event.course.si, pars = s.event.pars, popsOn = st.scoring === 'net' || st.scoring === 'both';
   s.event.scoring = st.scoring || 'gross';
   for (const r of s.leaderboard) {
     r.pops = popsFor(r.hcp, si);
@@ -220,7 +220,7 @@ function finishBoard(s) {
   const n = +st.flightAfter9 || 0;
   if (n > 1 && s.leaderboard.length) {
     const nine = r => { const start = +r.startHole || 1; let tot = 0, cnt = 0;
-      for (let k = 0; k < 9; k++) { const h = ((start - 1 + k) % 18) + 1, sc = r.holes[String(h)]; if (sc) { tot += sc - pars[h - 1] - (net ? r.pops[h - 1] || 0 : 0); cnt++; } }
+      for (let k = 0; k < 9; k++) { const h = ((start - 1 + k) % 18) + 1, sc = r.holes[String(h)]; if (sc) { tot += sc - pars[h - 1]; cnt++; } }
       return cnt === 9 ? tot : null; };
     const scores = s.leaderboard.map(r => [r, nine(r)]);
     s.event.flightedAt9 = scores.every(([, v]) => v !== null);
@@ -230,7 +230,11 @@ function finishBoard(s) {
       scores.forEach(([r], i) => { r.flight = 'ABCDEFGH'[Math.floor(i / size)]; });
     }
   }
-  if (net) {
+  // Pops count inside flights only: once the field has 2+ flights, each flight is ranked on net
+  const flighted = new Set(s.leaderboard.map(r => r.flight).filter(Boolean)).size > 1;
+  s.event.netNow = popsOn && flighted;
+  s.event.scoring = s.event.netNow ? 'net' : 'gross';
+  if (s.event.netNow) {
     for (const r of s.leaderboard) r.toPar = r.netToPar;
     s.leaderboard.sort((a, b) => (a.totalHoles === 0) - (b.totalHoles === 0) || a.toPar - b.toPar || b.totalHoles - a.totalHoles || a.name.localeCompare(b.name));
     const ranked = rank(s.leaderboard); s.leaderboard.length = 0; s.leaderboard.push(...ranked);
