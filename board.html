@@ -111,6 +111,7 @@
     .bd-prize { font-size: 3.4vw; padding: 1vh 3vw; gap: 1vh 3vw; } .bd-prize .ld { margin-left: 0; }
     .bd-main { padding: 1.4vh 3vw; }
     .bd-title { font-size: 4vw; }
+    .lb td.thru { white-space: nowrap; width: 1%; }
     .lb td { font-size: 5vw; } .lb td.par { font-size: 5.6vw; } .lb td.thru { font-size: 3.6vw; } .lb td.name small { font-size: 3vw; }
     .bd-ticker { height: 5vh; } .bd-ticker .lbl { font-size: 3.4vw; } .bd-ticker .track { font-size: 4vw; }
     .bd-spons { height: 5.5vh; font-size: 4vw; padding: 0 3vw; text-align: center; } .bd-spons small { font-size: 3vw; }
@@ -379,7 +380,7 @@ function fitTable(main) {
   // shrink the leaderboard text just enough that every row fits on screen
   const t = main.querySelector('.lb'); if (!t) return;
   // start large and step down: few teams fill the screen with big text, many teams still fit
-  let k = 1.4; main.style.setProperty('--fit', k);
+  let k = matchMedia('(orientation: portrait)').matches ? 1 : 1.4; main.style.setProperty('--fit', k);
   const avail = () => main.clientHeight - (t.offsetTop - main.offsetTop) - 8;
   for (let i = 0; i < 16 && t.offsetHeight > avail() && k > .75; i++) { k -= .05; main.style.setProperty('--fit', k.toFixed(2)); }
 }
