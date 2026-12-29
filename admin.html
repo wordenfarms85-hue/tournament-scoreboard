@@ -174,7 +174,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291158"></script>
+<script src="common.js?v=202612291210"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -512,33 +512,23 @@ async function refreshExtras(force) {
   drawLeaders(XS.event.prizes || {});
 }
 function drawPrizeRows(pz) {
-  const opt = (v, cur) => Object.entries({ '': '— none —', ...PRIZE_TYPES }).map(([k, l]) => `<option value="${k}" ${k === (cur || '') ? 'selected' : ''}>${l}</option>`).join('');
-  $('prizeRows').innerHTML = `<div style="display:grid;grid-template-columns:34px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:4px;font-size:11px;color:var(--muted)">
-    <span>#</span><span>Prize</span><span>Custom name</span><span>Award</span><span>Sponsor</span></div>` +
-    Array.from({ length: 18 }, (_, i) => { const h = i + 1, p = pz[h] || {};
-      return `<div style="display:grid;grid-template-columns:34px minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:4px;margin-top:4px;align-items:center">
-        <b>${h}</b><select data-pz="${h}" data-k="type" style="padding:6px;font-size:13px">${opt(h, p.type)}</select>
-        <input data-pz="${h}" data-k="label" value="${esc(p.label || '')}" placeholder="custom" style="padding:6px;font-size:13px">
-        <input data-pz="${h}" data-k="prize" value="${esc(p.prize || '')}" placeholder="$100" style="padding:6px;font-size:13px">
-        <input data-pz="${h}" data-k="sponsor" value="${esc(p.sponsor || '')}" placeholder="sponsor" style="padding:6px;font-size:13px"></div>`; }).join('');
+  const opt = cur => Object.entries({ '': '— none —', ...PRIZE_TYPES }).map(([k, l]) => `<option value="${k}" ${k === (cur || '') ? 'selected' : ''}>${l}</option>`).join('');
+  const mopt = cur => Object.entries(PRIZE_MODES).map(([k, l]) => `<option value="${k}" ${k === (cur || '') ? 'selected' : ''}>${l}</option>`).join('');
+  const cols = 'display:grid;grid-template-columns:30px minmax(0,1.2fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr);gap:4px';
+  const st = 'padding:6px;font-size:13px';
+  $('prizeRows').innerHTML = `<div style="${cols};font-size:11px;color:var(--muted)">
+    <span>#</span><span>Prize</span><span>Custom name</span><span>How it's won</span><span>Award</span><span>Sponsor</span></div>` +
+    Array.from({ length: 18 }, (_, i) => { const h = i + 1, p = pz[h] || {}, cu = p.type === 'custom';
+      return `<div style="${cols};margin-top:4px;align-items:center">
+        <b>${h}</b><select data-pz="${h}" data-k="type" style="${st}" onchange="prizeRowUI(${h})">${opt(p.type)}</select>
+        <input data-pz="${h}" data-k="label" value="${esc(p.label || '')}" placeholder="e.g. Shortest drive" style="${st}" oninput="if(this.value.trim()){const t=document.querySelector('[data-pz=&quot;${h}&quot;][data-k=type]');if(t.value!=='custom'){t.value='custom';prizeRowUI(${h})}}">
+        <select data-pz="${h}" data-k="mode" style="${st}${cu ? '' : ';visibility:hidden'}">${mopt(p.mode)}</select>
+        <input data-pz="${h}" data-k="prize" value="${esc(p.prize || '')}" placeholder="$100" style="${st}">
+        <input data-pz="${h}" data-k="sponsor" value="${esc(p.sponsor || '')}" placeholder="sponsor" style="${st}"></div>`; }).join('');
 }
-function drawLeaders(pz) {
-  const hs = Object.keys(pz).sort((a, b) => a - b);
-  $('leaderRows').innerHTML = hs.length ? hs.map(h => { const p = pz[h];
-    return `<div class="row" style="margin-top:6px;align-items:end">
-      <div><label>#${h} ${esc(prizeName(p))}</label><input id="ldr-${h}" value="${esc(p.leader || '')}" placeholder="Name"></div>
-      <div><label>${p.type === 'ld' ? 'Distance' : p.type === 'hio' ? 'Note' : 'Distance from pin'}</label><input id="msr-${h}" value="${esc(p.measure || '')}" placeholder="${p.type === 'ld' ? '285 yds' : "4' 3&quot;"}"></div>
-      <button class="ghost" style="max-width:120px" onclick="setLeader('${h}')">Update</button></div>`; }).join('') : 'Set up a prize above first.';
-}
-async function saveMullSettings() {
-  try { await extras('mulligan_settings', { enabled: $('mOn').checked, price: $('mPrice').value, maxPerTeam: $('mMax').value });
-    $('mullMsg').textContent = 'Saved ✓'; $('mullMsg').className = 'msg ok'; refreshExtras(true); }
-  catch (e) { $('mullMsg').textContent = e.message; $('mullMsg').className = 'msg err'; }
-}
-async function sold(teamId, n) {
-  if (n < 0) return;
-  try { await extras('mulligan_sold', { teamId, bought: n }); $('mullMsg').textContent = ''; refreshExtras(); }
-  catch (e) { $('mullMsg').textContent = e.message; $('mullMsg').className = 'msg err'; }
+function prizeRowUI(h) {
+  const t = document.querySelector(`[data-pz="${h}"][data-k=type]`).value;
+  document.querySelector(`[data-pz="${h}"][data-k=mode]`).style.visibility = t === 'custom' ? '' : 'hidden';
 }
 async function savePrizes() {
   const pz = {};

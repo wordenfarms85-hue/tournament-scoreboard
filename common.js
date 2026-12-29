@@ -356,5 +356,12 @@ function esc(s) {
 function qs(name, fallback) { const v = new URLSearchParams(location.search).get(name); return v === null ? fallback : v; }
 
 // ---------- hole prizes ----------
-const PRIZE_TYPES = { ctp: 'Closest to the pin', ld: 'Longest drive', hio: 'Hole in one', putt: 'Longest putt', custom: 'Hole prize' };
+const PRIZE_TYPES = { ctp: 'Closest to the pin', ld: 'Longest drive', hio: 'Hole in one', putt: 'Longest putt', custom: 'Custom (name it)' };
+const PRIZE_MODES = { '': 'Organizer decides', ydLow: 'Shortest, in yards', ydHigh: 'Longest, in yards', ftLow: 'Closest, in feet', ftHigh: 'Longest, in feet' };
+// How a prize is entered from a phone: 'ft-low', 'ft-high', 'yd-high', 'yd-low', 'ace' or '' (organizer decides)
+function prizeKind(p) {
+  if (!p) return '';
+  const t = p.type === 'custom' ? ({ ydLow: 'cyl', ydHigh: 'ld', ftLow: 'ctp', ftHigh: 'putt' }[p.mode] || '') : p.type;
+  return { ctp: 'ft-low', putt: 'ft-high', ld: 'yd-high', cyl: 'yd-low', hio: 'ace' }[t] || '';
+}
 function prizeName(p) { return p.type === 'custom' ? (p.label || 'Hole prize') : PRIZE_TYPES[p.type] || 'Hole prize'; }

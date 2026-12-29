@@ -84,7 +84,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291158"></script>
+<script src="common.js?v=202612291210"></script>
 <script>
 let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
 let hole = null, strokes = 4, rnd = null;
@@ -238,16 +238,16 @@ function drawMull() {
 }
 // Hole prize entry: closest to pin / longest putt in feet+inches, longest drive in yards, hole in one as a claim
 function drawPrizeBox(t, p) {
-  const box = $('prizeBox');
-  const ok = t && p && S.event.plan !== 'free' && ['ctp', 'ld', 'putt', 'hio'].includes(p.type);
+  const box = $('prizeBox'), k = prizeKind(p);
+  const ok = t && p && S.event.plan !== 'free' && !!k;
   box.style.display = ok ? '' : 'none';
   if (!ok) return;
   if (box.dataset.h !== String(hole)) { box.dataset.h = String(hole); ['pzFt', 'pzIn', 'pzYd'].forEach(id => $(id).value = ''); $('pzMsg').textContent = ''; }
-  const dist = p.type === 'ctp' || p.type === 'putt';
-  box.querySelectorAll('.pz-ft').forEach(e => e.style.display = dist ? '' : 'none');
-  box.querySelectorAll('.pz-yd').forEach(e => e.style.display = p.type === 'ld' ? '' : 'none');
-  $('prizeTitle').textContent = p.type === 'hio' ? 'Made a hole in one? 🎉' : prizeName(p) + ': enter your best';
-  $('pzBtn').textContent = p.type === 'hio' ? 'We made an ace!' : 'Submit ' + (p.type === 'ld' ? 'drive' : 'distance');
+  const ft = k.startsWith('ft'), yd = k.startsWith('yd');
+  box.querySelectorAll('.pz-ft').forEach(e => e.style.display = ft ? '' : 'none');
+  box.querySelectorAll('.pz-yd').forEach(e => e.style.display = yd ? '' : 'none');
+  $('prizeTitle').textContent = k === 'ace' ? 'Made a hole in one? 🎉' : prizeName(p) + ': enter your best';
+  $('pzBtn').textContent = k === 'ace' ? 'We made an ace!' : 'Submit ' + (yd ? 'drive' : 'distance');
 }
 // GPS longest drive: best fix over a few seconds; refuse a weak signal
 let PZ_ACC = null;
@@ -286,7 +286,7 @@ async function markDrive() {
     const f = await gpsFix();
     if (f.acc > 8) { $('pzGps').textContent = `GPS is weak right now (±${Math.round(f.acc * 1.094)} yds). Hold still and tap again.`; return; }
     const yd = Math.round(yardsBetween({ lat: tee.lat, lng: tee.lng }, { lat: f.lat, lng: f.lng }));
-    if (yd < 80 || yd > 450) { $('pzGps').textContent = `That measured ${yd} yds from ${from} – that doesn't look right. Mark the tee again before the next drive.`; return; }
+    if (yd < (prizeKind(S.event.prizes[hole]) === 'yd-low' ? 1 : 80) || yd > 450) { $('pzGps').textContent = `That measured ${yd} yds from ${from} – that doesn't look right. Mark the tee again before the next drive.`; return; }
     PZ_ACC = Math.sqrt(f.acc * f.acc + (tee.acc || 0) * (tee.acc || 0)) * 1.094;
     $('pzYd').value = yd;
     $('pzGps').textContent = `${yd} yds ±${Math.round(PZ_ACC)} from ${from}. Check the name and tap Submit drive.`;
@@ -294,10 +294,10 @@ async function markDrive() {
 }
 async function postPrize() {
   const t = target(), p = S.event.prizes[hole], msg = $('pzMsg');
-  if (p.type === 'hio' && !confirm('Record a hole in one on #' + hole + '?')) return;
+  if (prizeKind(p) === 'ace' && !confirm('Record a hole in one on #' + hole + '?')) return;
   try {
     const r = await rpc('post_prize', { p_slug: EVENT, p_team: t.id, p_code: $('code').value, p_hole: hole, p_player: $('pzName').value,
-      p_feet: +$('pzFt').value || null, p_inches: +$('pzIn').value || null, p_yards: +$('pzYd').value || null, p_acc: p.type === 'ld' ? PZ_ACC : null });
+      p_feet: +$('pzFt').value || null, p_inches: +$('pzIn').value || null, p_yards: +$('pzYd').value || null, p_acc: prizeKind(p).startsWith('yd') ? PZ_ACC : null });
     PZ_ACC = null;
     msg.textContent = r.leader ? `🏆 ${r.measure} – you're the leader! It's on the boards.` : `Recorded ${r.measure}. Not the leader – keep swinging.`;
     msg.className = 'msg ok';
