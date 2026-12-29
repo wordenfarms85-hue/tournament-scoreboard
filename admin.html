@@ -121,10 +121,18 @@
 
     <div class="card">
       <h2>Teams <small id="startNote" style="text-transform:none;letter-spacing:0"></small></h2>
+      <div id="shotGen" style="display:none;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
+        <div class="row">
+          <div><label>Teams per hole</label><input id="sgPer" type="number" min="1" max="6" value="2"></div>
+          <div><label>Start on</label><select id="sgFrom"><option value="1">Hole 1 and go in order</option><option value="par">Par 4s and 5s first</option></select></div>
+        </div>
+        <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillStartHoles()">Fill in start holes</button></div>
+      </div>
       <div id="teeGen" style="display:none;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
         <div class="row">
           <div><label>First tee time</label><input id="tgFirst" type="time" value="08:00"></div>
           <div><label>Minutes between groups</label><input id="tgGap" type="number" min="4" max="30" value="10"></div>
+          <div><label>Teams per tee time</label><input id="tgPer" type="number" min="1" max="6" value="1"></div>
           <div><label>Order</label><select id="tgOrder"><option value="listed">As listed below</option><option value="standings">By standings (leaders go last)</option></select></div>
         </div>
         <label><input type="checkbox" id="tgSplit"> Split tee: send groups off No. 1 and No. 10 at the same time</label>
@@ -339,15 +347,29 @@ function teeMode() { return $('evStart').value === 'teetimes'; }
 function setStartUI() {
   const tee = teeMode();
   $('teeGen').style.display = tee ? '' : 'none';
+  $('shotGen').style.display = tee ? 'none' : '';
   $('startTh').textContent = tee ? 'Tee time' : 'Start hole';
   $('startTh').style.width = tee ? '170px' : '80px';
   $('startNote').textContent = tee ? '(tee time and starting tee for each group)' : '(start hole = shotgun start)';
+}
+// Shotgun: N teams per starting hole (1A, 1B, 2A, 2B...)
+function fillStartHoles() {
+  readTeams();
+  const per = Math.max(1, Math.min(6, +$('sgPer').value || 2));
+  const n = (D.event.course && D.event.course.holes === 9) ? 9 : 18;
+  let order = Array.from({ length: n }, (_, i) => i + 1);
+  if ($('sgFrom').value === 'par') order = order.filter(h => D.event.pars[h - 1] >= 4).concat(order.filter(h => D.event.pars[h - 1] < 4));
+  const need = Math.ceil(D.teams.length / per);
+  if (need > n) { $('saveMsg').textContent = `${D.teams.length} teams at ${per} per hole needs ${need} holes – raise teams per hole.`; $('saveMsg').className = 'msg err'; return; }
+  D.teams.forEach((t, k) => { t.startHole = order[Math.floor(k / per)]; });
+  drawTeams();
+  $('saveMsg').textContent = `Start holes filled in, ${per} per hole. Tap Save event to keep them.`; $('saveMsg').className = 'msg ok';
 }
 async function fillTeeTimes() {
   readTeams();
   const m = /^(\d{1,2}):(\d{2})$/.exec($('tgFirst').value || '');
   if (!m) { $('saveMsg').textContent = 'Pick a first tee time.'; $('saveMsg').className = 'msg err'; return; }
-  const gap = Math.max(1, +$('tgGap').value || 10), split = $('tgSplit').checked;
+  const gap = Math.max(1, +$('tgGap').value || 10), split = $('tgSplit').checked, per = Math.max(1, Math.min(6, +$('tgPer').value || 1));
   let order = D.teams.map((t, i) => i);
   if ($('tgOrder').value === 'standings') {
     try { const st = await api.state(); const pos = Object.fromEntries(st.leaderboard.map((r, i) => [r.id, i]));
@@ -355,9 +377,9 @@ async function fillTeeTimes() {
   }
   const start = +m[1] * 60 + +m[2];
   order.forEach((ti, k) => {
-    const slot = split ? Math.floor(k / 2) : k, mins = start + slot * gap;
+    const grp = Math.floor(k / per), slot = split ? Math.floor(grp / 2) : grp, mins = start + slot * gap;
     D.teams[ti].teeTime = String(Math.floor(mins / 60) % 24).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
-    D.teams[ti].startHole = split && k % 2 ? 10 : 1;
+    D.teams[ti].startHole = split && grp % 2 ? 10 : 1;
   });
   drawTeams();
   $('saveMsg').textContent = 'Tee times filled in. Tap Save event to keep them.'; $('saveMsg').className = 'msg ok';
