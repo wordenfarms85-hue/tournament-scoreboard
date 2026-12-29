@@ -81,17 +81,29 @@ async function refresh() { const r = await rpc('owner_list', { p_key: KEY }); if
 
 function draw(r) {
   const base = location.href.replace(/[^/]*$/, '');
-  $('list').innerHTML = r.events.length ? r.events.map(e => `<div class="evrow">
-      <div><b>${escH(e.name)}</b><br><small>${escH(e.slug)} · ${e.teams} teams · ${new Date(e.created).toLocaleDateString()}</small></div>
+  // Group events by course, courses A–Z, newest event first within each
+  const groups = {};
+  r.events.forEach(e => { const c = e.course || 'No course picked'; (groups[c] = groups[c] || []).push(e); });
+  const names = Object.keys(groups).sort((a, b) => (a === 'No course picked') - (b === 'No course picked') || a.localeCompare(b));
+  $('list').innerHTML = r.events.length ? names.map(c => `<h3 style="margin:18px 0 4px;color:var(--gold,#c9a24a);font-size:16px">${escH(c)} <small style="color:var(--muted);font-weight:400">· ${groups[c].length}</small></h3>` +
+    groups[c].map(e => `<div class="evrow">
+      <div><b>${escH(e.name)}</b><br><small>${escH(e.slug)} · ${e.teams} teams · ${new Date(e.created).toLocaleDateString()}${e.demo ? ' · demo' : ''}</small></div>
       <span class="pill ${e.plan}">${e.plan === 'pro' ? 'PAID' : 'FREE'}</span>
       <div class="btns"><a class="btn ghost sm" href="events.html?e=${encodeURIComponent(e.slug)}">Open</a>
-        <button class="ghost sm" onclick="setPlan('${escH(e.slug)}', '${e.plan === 'pro' ? 'free' : 'pro'}')">${e.plan === 'pro' ? 'Make free' : 'Make paid'}</button></div>
-    </div>`).join('') : 'No events yet.';
+        <button class="ghost sm" onclick="setPlan('${escH(e.slug)}', '${e.plan === 'pro' ? 'free' : 'pro'}')">${e.plan === 'pro' ? 'Make free' : 'Make paid'}</button>
+        ${e.demo ? '' : `<button class="ghost sm" style="color:#e57373;border-color:#e57373" onclick="delEvent('${escH(e.slug)}', '${escH(e.name).replace(/'/g, '&#39;')}', ${e.teams})">Delete</button>`}</div>
+    </div>`).join('')).join('') : 'No events yet.';
   $('leagues').innerHTML = r.leagues.length ? r.leagues.map(l =>
     `<div class="evrow" style="grid-template-columns:minmax(0,1fr) auto"><div><b>${escH(l.name)}</b><br><small>${escH(l.slug)}</small></div>
      <a class="btn ghost sm" href="league.html?l=${encodeURIComponent(l.slug)}">Open</a></div>`).join('') : 'No leagues yet.';
 }
 
+async function delEvent(slug, name, teams) {
+  if (!confirm(`Delete "${name}" (${slug})?\n\nThis removes its ${teams} teams, all scores, sponsors and prizes for good. It can't be undone.`)) return;
+  const r = await rpc('owner_delete_event', { p_key: KEY, p_slug: slug });
+  if (!r.ok) { alert(r.error || 'Could not delete'); return; }
+  refresh();
+}
 async function createPaid() {
   const m = $('newMsg');
   const name = $('newName').value.trim(), pin = $('newPin').value.trim();
