@@ -127,9 +127,10 @@
         <option value="shotgun">Shotgun (everyone at once)</option><option value="teetimes">Tee times</option></select></div></div>
       <div id="shotGen" style="display:none">
         <div class="row">
-          <div><label>Double up (A and B groups) on</label><select id="sgDouble">
+          <div><label>Teams per hole</label><input id="sgPer" type="number" min="1" max="6" value="1" onchange="readTeams();"></div>
+          <div><label>Plus one more group on</label><select id="sgDouble">
             <option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option>
-            <option value="all">Every hole</option><option value="">No doubles</option></select></div>
+            <option value="all">Every hole</option><option value="">No extra groups</option></select></div>
         </div>
         <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillStartHoles()">Fill in start holes</button></div>
       </div>
@@ -365,7 +366,10 @@ function shotgunSlots() {
   const n = (D.event.course && D.event.course.holes === 9) ? 9 : 18, pars = D.event.pars, pick = $('sgDouble').value;
   const holes = Array.from({ length: n }, (_, i) => i + 1);
   const dbl = h => pick === 'all' || (pick === '5' && pars[h - 1] >= 5) || (pick === '3' && pars[h - 1] === 3) || (pick === '45' && pars[h - 1] >= 4);
-  return holes.concat(pick ? holes.filter(dbl) : []);
+  const per = Math.max(1, Math.min(6, +$('sgPer').value || 1));
+  let slots = [];
+  for (let k = 0; k < per; k++) slots = slots.concat(holes);
+  return slots.concat(pick ? holes.filter(dbl) : []);
 }
 function placeNew(t) {
   if (teeMode()) {
@@ -395,8 +399,9 @@ function fillStartHoles() {
   }
   D.teams.forEach((t, k) => { t.startHole = slots[k]; });
   drawTeams();
-  const b = Math.max(0, D.teams.length - n);
-  $('saveMsg').textContent = `Start holes filled in${b ? `: ${b} hole${b > 1 ? 's have' : ' has'} an A and B group` : ''}. Tap Save event to keep them.`; $('saveMsg').className = 'msg ok';
+  const cnt = {}; D.teams.forEach(t => cnt[t.startHole] = (cnt[t.startHole] || 0) + 1);
+  const b = Object.values(cnt).filter(v => v > 1).length;
+  $('saveMsg').textContent = `Start holes filled in${b ? `: ${b} hole${b > 1 ? 's have' : ' has'} more than one group (A, B…)` : ''}. Tap Save event to keep them.`; $('saveMsg').className = 'msg ok';
 }
 async function fillTeeTimes() {
   readTeams();
