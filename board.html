@@ -103,6 +103,36 @@
   .moment.out { animation: momentOut .5s ease forwards; }
   @keyframes momentIn { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes momentOut { to { transform: translateY(-6vh); opacity: 0; } }
+  /* ---------- phones and tall screens ---------- */
+  @media (orientation: portrait) {
+    .bd-hole { padding: 1vh 3vw; } .bd-hole .n { font-size: 11vw; } .bd-hole .l { font-size: 2.6vw; }
+    .bd-info { padding: 1vh 3vw; } .bd-info .ev { font-size: 5.2vw; } .bd-info .sub { font-size: 3.2vw; }
+    .bd-par { padding: 1vh 3vw; } .bd-par .n { font-size: 9vw; } .bd-par .l { font-size: 2.6vw; }
+    .bd-prize { font-size: 3.4vw; padding: 1vh 3vw; gap: 1vh 3vw; } .bd-prize .ld { margin-left: 0; }
+    .bd-main { padding: 1.4vh 3vw; }
+    .bd-title { font-size: 4vw; }
+    .lb td { font-size: 5vw; } .lb td.par { font-size: 5.6vw; } .lb td.thru { font-size: 3.6vw; } .lb td.name small { font-size: 3vw; }
+    .bd-ticker { height: 5vh; } .bd-ticker .lbl { font-size: 3.4vw; } .bd-ticker .track { font-size: 4vw; }
+    .bd-spons { height: 5.5vh; font-size: 4vw; padding: 0 3vw; text-align: center; } .bd-spons small { font-size: 3vw; }
+    .bar-logo { height: 4vh; max-width: 26vw; }
+    .sponsor-full .name { font-size: 11vw; } .sponsor-full .pre { font-size: 3.6vw; } .sponsor-full .tag { font-size: 4.4vw; }
+    .prize-full .p { font-size: 10vw; } .prize-full .t { font-size: 4vw; } .prize-full .s, .prize-full .l { font-size: 4.2vw; }
+    .brandtag { font-size: 3vw; bottom: 11vh; }
+    body.v2 .bd-body { flex-direction: column; }
+    body.v2 .bd-card { order: -1; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 1vh 3vw;
+      padding: 1.2vh 3vw; border-left: 0; border-bottom: 1px solid rgba(201,162,74,.28); }
+    body.v2 .hc-head, body.v2 .hc-art, body.v2 .hc-foot { display: none; }
+    body.v2 .hc-stats { flex: 1; gap: 2vw; }
+    body.v2 .hc-stats b { font-size: 6vw; } body.v2 .hc-stats span { font-size: 2.6vw; }
+    body.v2 .hc-today { width: 100%; font-size: 3.4vw; }
+    body.v2 .lb td { font-size: calc(5vw * var(--fit, 1)); padding: calc(.5vh * var(--fit, 1)) 1.5vw; }
+    body.v2 .lb td.par { font-size: calc(5.6vw * var(--fit, 1)); } body.v2 .lb td.thru { font-size: calc(3.6vw * var(--fit, 1)); }
+    body.v2 .lb tr.grp td { font-size: calc(3vw * var(--fit, 1)); }
+    .mv { font-size: calc(3.4vw * var(--fit, 1)); }
+    .moment .k { font-size: 16vw; } .moment .t { font-size: 7vw; } .moment .h { font-size: 3.6vw; }
+    .replay .hd { font-size: 4.4vw; } .replay .hd small { font-size: 3vw; } .replay .sp { font-size: 4vw; }
+    .tip { font-size: 3.2vw; }
+  }
 </style>
 </head>
 <body class="board">
