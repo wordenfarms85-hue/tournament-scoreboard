@@ -105,7 +105,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
     name: ev.name, format: ev.format, pars, skins: ev.skins, carryover: ev.carryover,
     skinValue: +ev.skin_value || 0, requireTeamCode: ev.require_team_code, scoreMode: mode,
     rounds, currentRound: cur, plan: ev.plan || 'free', startType: ev.start_type || 'shotgun', isDemo: !!ev.is_demo, practice: !!ev.practice, logosVer: ev.logos_ver || 0,
-    mulligans: ev.mulligans || { enabled: false }, prizes: ev.prizes || {},
+    mulligans: ev.mulligans || { enabled: false }, prizes: ev.prizes || {}, setup: ev.start_setup || {},
   };
   const usedBy = {};
   for (const m of mulls) (((usedBy[m.team_id] ||= {})[m.round] ||= {})[m.hole] = m.used);
@@ -146,7 +146,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
     const now = perRound[cur - 1];
     const totalHoles = perRound.reduce((a, x) => a + x.thru, 0);
     return {
-      id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, teeTime: t.tee_time || '',
+      id: t.id, name: t.name, players: t.players, flight: t.flight, hcp: t.hcp === null || t.hcp === undefined ? null : +t.hcp, startHole: t.start_hole, teeTime: t.tee_time || '',
       scorer: t.scorer, scorerName: names[t.scorer] || null,
       entries: entriesByRound[cur] || {}, entriesByRound, disputes, pending, disputesAll, rounds: perRound,
       // "thru" and "holes" describe today's round; strokes and to-par are the running total
@@ -179,7 +179,7 @@ function compute(ev, teams, entries, feed, mulls = []) {
   }
   return {
     event, leaderboard, skins,
-    teams: teams.map(t => ({ id: t.id, open: isOpenSpot(t.name), name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, teeTime: t.tee_time || '', scorer: t.scorer })),
+    teams: teams.map(t => ({ id: t.id, open: isOpenSpot(t.name), name: t.name, players: t.players, flight: t.flight, hcp: t.hcp ?? null, startHole: t.start_hole, teeTime: t.tee_time || '', scorer: t.scorer })),
     sponsors: ev.sponsors || {}, titleSponsor: ev.title_sponsor || {},
     feed: feed.map(f => ({ t: Date.parse(f.t) / 1000, text: f.text, kind: f.kind })),
   };
@@ -196,6 +196,45 @@ function startLabels(teams, perBox) {
   }
   return teams.map(t => { const h = +t.startHole || 1; seen[h] = (seen[h] || 0) + 1;
     return count[h] > perBox ? h + 'ABCDEF'[Math.floor((seen[h] - 1) / perBox)] : String(h); });
+}
+// ---------- net scoring (pops) and flights ----------
+// Pops on a hole from a handicap and the course stroke index (hardest hole = 1)
+function popsFor(hcp, si) {
+  const h = Math.round(+hcp || 0);
+  if (!h) return Array(18).fill(0);
+  const idx = Array.from({ length: 18 }, (_, i) => (si && si[i]) || i + 1);
+  return idx.map(x => (h > 0 ? Math.floor(h / 18) + (x <= h % 18 ? 1 : 0) : -(x > 18 + h ? 1 : 0)));
+}
+function flightName(s, f) { const n = ((s.event.setup || {}).flightNames || {})[f]; return n || (f ? 'Flight ' + f : ''); }
+// Net scores and flights after the course is known. Net replaces to-par on every board when the event is set to net.
+function finishBoard(s) {
+  const st = s.event.setup || {}, si = s.event.course && s.event.course.si, pars = s.event.pars, net = st.scoring === 'net' || st.scoring === 'both';
+  s.event.scoring = st.scoring || 'gross';
+  for (const r of s.leaderboard) {
+    r.pops = popsFor(r.hcp, si);
+    r.grossToPar = r.toPar;
+    let p = 0; for (const x of r.rounds || []) for (const h of Object.keys(x.holes || {})) p += r.pops[+h - 1] || 0;
+    r.netToPar = r.toPar - p;
+  }
+  // One-day events flighted after 9: once every team has 9 holes in, split the field by its 9-hole score
+  const n = +st.flightAfter9 || 0;
+  if (n > 1 && s.leaderboard.length) {
+    const nine = r => { const start = +r.startHole || 1; let tot = 0, cnt = 0;
+      for (let k = 0; k < 9; k++) { const h = ((start - 1 + k) % 18) + 1, sc = r.holes[String(h)]; if (sc) { tot += sc - pars[h - 1] - (net ? r.pops[h - 1] || 0 : 0); cnt++; } }
+      return cnt === 9 ? tot : null; };
+    const scores = s.leaderboard.map(r => [r, nine(r)]);
+    s.event.flightedAt9 = scores.every(([, v]) => v !== null);
+    if (s.event.flightedAt9) {
+      scores.sort((a, b) => a[1] - b[1]);
+      const size = Math.ceil(scores.length / n);
+      scores.forEach(([r], i) => { r.flight = 'ABCDEFGH'[Math.floor(i / size)]; });
+    }
+  }
+  if (net) {
+    for (const r of s.leaderboard) r.toPar = r.netToPar;
+    s.leaderboard.sort((a, b) => (a.totalHoles === 0) - (b.totalHoles === 0) || a.toPar - b.toPar || b.totalHoles - a.totalHoles || a.name.localeCompare(b.name));
+    const ranked = rank(s.leaderboard); s.leaderboard.length = 0; s.leaderboard.push(...ranked);
+  }
 }
 function isOpenSpot(name) { return /^Open spot \d+$/.test(name || ''); }
 function hashOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
@@ -236,6 +275,7 @@ const api = {
     }
     const s = compute(ev, teams, entries, feed, mulls);
     s.event.course = typeof courseInfo === 'function' ? await courseInfo(ev.course) : null;
+    finishBoard(s);
     s.shots = shots;
     s.version = hashOf(JSON.stringify([ev, teams, entries, feed, mulls, shots, queue()]));
     return s;
@@ -273,7 +313,7 @@ const api = {
     return { ok: true, state: {
       event: { name: e.name, format: e.format, pars: e.pars, skins: e.skins, carryover: e.carryover,
         skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode,
-        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {}, plan: e.plan || 'free', startType: e.start_type || 'shotgun', startSetup: e.start_setup || {} },
+        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {}, plan: e.plan || 'free', startType: e.start_type || 'shotgun', startSetup: e.start_setup || {}, setup: e.start_setup || {} },
       teams: g.teams || [], sponsors: e.sponsors || {}, titleSponsor: e.title_sponsor || {},
     } };
   },

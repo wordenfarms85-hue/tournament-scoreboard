@@ -84,7 +84,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291250"></script>
+<script src="common.js?v=202612291300"></script>
 <script>
 let S = null, myId = localStorage.getItem('teamId') || '', tab = localStorage.getItem('tab') || 'self';
 let hole = null, strokes = 4, rnd = null;
@@ -217,7 +217,7 @@ function drawGrid() {
   $('holes').innerHTML = S.event.pars.map((p, i) => {
     const h = i + 1, s = myEntry(t, h);
     return `<div class="hole-btn ${s ? 'done' : ''} ${dis.has(h) ? 'dispute' : ''} ${h === hole ? 'sel' : ''}" onclick="setHole(${h})">
-      ${h}<small>${s ? `<span class="${parClass(s - p, 1)}">${s}</span>${dis.has(h) ? ' ≠' : ''}` : 'par ' + p}</small></div>`;
+      ${h}${(t.pops || [])[i] > 0 ? `<span style="color:var(--gold);font-size:12px;vertical-align:top" title="${t.pops[i]} pop">${'•'.repeat(t.pops[i])}</span>` : ''}<small>${s ? `<span class="${parClass(s - p, 1)}">${s}</span>${dis.has(h) ? ' ≠' : ''}` : 'par ' + p}</small></div>`;
   }).join('');
   const entered = S.event.pars.filter((_, i) => myEntry(t, i + 1)).length;
   $('doneMsg').innerHTML = (entered === 18 ? '<b style="color:var(--green)">Card complete ✓</b> ' : '') +

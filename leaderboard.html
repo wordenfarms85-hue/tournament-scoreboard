@@ -35,7 +35,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
-<script src="common.js?v=202612291250"></script>
+<script src="common.js?v=202612291300"></script>
 <script>
 let S, open = new Set();
 const fsel = document.getElementById('flight');
@@ -44,24 +44,32 @@ function toggle(id) { open.has(id) ? open.delete(id) : open.add(id); render(); }
 function render() {
   document.getElementById('evName').textContent = S.event.name + (S.event.rounds > 1 ? ` · Round ${S.event.currentRound} of ${S.event.rounds}` : '');
   const flights = [...new Set(S.leaderboard.map(r => r.flight).filter(Boolean))].sort();
-  const o = '<option value="">All</option>' + flights.map(f => `<option>${esc(f)}</option>`).join('');
+  const o = '<option value="">All</option>' + flights.map(f => `<option value="${esc(f)}">${esc(flightName(S, f))}</option>`).join('');
   if (fsel.dataset.o !== o) { const v = fsel.value; fsel.innerHTML = o; fsel.dataset.o = o; fsel.value = v; }
-  const rows = fsel.value ? rank(S.leaderboard.filter(r => r.flight === fsel.value)) : S.leaderboard;
+  // Group by flight (each ranked on its own) unless one flight is picked
+  const groupsL = fsel.value ? [[fsel.value, rank(S.leaderboard.filter(r => r.flight === fsel.value))]]
+    : flights.length > 1 ? flights.map(f => [f, rank(S.leaderboard.filter(r => r.flight === f))]).concat(S.leaderboard.some(r => !r.flight) ? [['', rank(S.leaderboard.filter(r => !r.flight))]] : [])
+    : [['', S.leaderboard]];
+  const NET = S.event.scoring === 'net';
   const R = S.event.rounds, cur = S.event.currentRound;
   const rcols = R > 1 ? Array.from({ length: R }, (_, i) => i + 1) : [];
   document.getElementById('lbHead').innerHTML = `<tr><th>Pos</th><th>Team</th>${rcols.map(r => `<th style="text-align:right">R${r}</th>`).join('')}
-    <th style="text-align:right">${R > 1 ? 'Total' : 'To par'}</th><th style="text-align:right">Thru</th><th style="text-align:right">Strokes</th></tr>`;
-  document.getElementById('rows').innerHTML = rows.map(r => `
+    <th style="text-align:right">${NET ? 'Net' : R > 1 ? 'Total' : 'To par'}</th><th style="text-align:right">Thru</th><th style="text-align:right">Strokes</th></tr>`;
+  const rowHtml = r => `
     <tr class="team" onclick="toggle('${esc(r.id)}')">
       <td>${esc(r.posLabel)}</td>
-      <td><b>${esc(r.name)}</b>${r.flight ? ' <small style="color:var(--muted)">' + esc(r.flight) + '</small>' : ''}
+      <td><b>${esc(r.name)}</b>${r.hcp ? ' <small style="color:var(--muted)">hcp ' + esc(r.hcp) + '</small>' : ''}
         ${open.has(r.id) ? '<div class="hs">' + S.event.pars.map((p, i) => { const s = r.holes[String(i + 1)];
-          return `<span class="${s ? parClass(s - p, 1) : ''}" title="Hole ${i + 1}">${s || '·'}</span>`; }).join('') + '</div>' : ''}</td>
+          const pp = (r.pops || [])[i] || 0;
+          return `<span class="${s ? parClass(s - p, 1) : ''}" title="Hole ${i + 1}${pp ? ' · ' + pp + ' pop' : ''}">${s || '·'}${pp > 0 ? '<i style="color:var(--gold);font-style:normal">' + '•'.repeat(pp) + '</i>' : ''}</span>`; }).join('') + '</div>' : ''}</td>
       ${rcols.map(n => { const x = r.rounds[n - 1]; return `<td style="text-align:right" class="${parClass(x.toPar, x.thru)}">${n > cur ? '' : toPar(x.toPar, x.thru)}</td>`; }).join('')}
       <td class="p ${parClass(r.toPar, r.totalHoles)}" style="text-align:right">${toPar(r.toPar, r.totalHoles)}</td>
       <td style="text-align:right">${r.thru === 18 ? 'F' : r.thru || (S.event.startType === 'teetimes' && r.teeTime ? `<small>${esc(fmtTee(r.teeTime))}${+r.startHole === 10 ? ' #10' : ''}</small>` : '–')}</td>
-      <td style="text-align:right">${r.strokes || '–'}</td>
-    </tr>`).join('') || '<tr><td colspan="8">No teams yet.</td></tr>';
+      <td style="text-align:right">${r.strokes || '–'}${NET && r.totalHoles ? `<br><small style="color:var(--muted)">gross ${toPar(r.grossToPar, r.totalHoles)}</small>` : ''}</td>
+    </tr>`;
+  const ncol = 5 + rcols.length;
+  document.getElementById('rows').innerHTML = groupsL.map(([f, rows]) => (groupsL.length > 1 || fsel.value ? `<tr><td colspan="${ncol}" style="color:var(--gold);font-weight:800;padding-top:14px;letter-spacing:.06em;text-transform:uppercase">${esc(f ? flightName(S, f) : 'No flight')}</td></tr>` : '') + rows.map(rowHtml).join('')).join('')
+    || '<tr><td colspan="8">No teams yet.</td></tr>';
   document.getElementById('skinsTitle').textContent = S.event.rounds > 1 ? `Round ${S.event.currentRound} skins` : 'Skins';
   const pz = Object.entries(S.event.prizes || {}).sort((a, b) => a[0] - b[0]);
   document.getElementById('prizeCard').style.display = pz.length ? '' : 'none';

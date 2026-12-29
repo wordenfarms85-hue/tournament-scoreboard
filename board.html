@@ -154,7 +154,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291250"></script>
+<script src="common.js?v=202612291300"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
@@ -247,7 +247,7 @@ function buildScreens(s) {
       for (let i = 0; i < Math.min(rows.length, MAX * 2); i += MAX) {
         const part = rows.slice(i, i + MAX);
         if (page.reduce((a, g) => a + g.rows.length + 1, 0) + part.length + 1 > MAX) flush();
-        page.push({ title: 'Flight ' + f + (i ? ' (cont.)' : ''), rows: part });
+        page.push({ title: flightName(s, f) + (i ? ' (cont.)' : ''), rows: part });
       }
     }
     flush();
@@ -255,7 +255,7 @@ function buildScreens(s) {
     for (const f of flights) {
       const rows = rank(lb.filter(r => r.flight === f));
       for (let i = 0; i < Math.min(rows.length, ROWS * 2); i += ROWS)
-        out.push({ type: 'lb', title: 'Flight ' + f, rows: rows.slice(i, i + ROWS), page: i / ROWS });
+        out.push({ type: 'lb', title: flightName(s, f), rows: rows.slice(i, i + ROWS), page: i / ROWS });
     }
   } else {
     for (let i = 0; i < Math.max(1, Math.min(lb.length, ROWS * (CLUB ? 6 : 3))); i += ROWS)
@@ -297,7 +297,7 @@ function renderLB(sc) {
     </tr>`;
   const body = sc.groups ? sc.groups.map(g => `<tr class="grp"><td colspan="4">${esc(g.title)}</td></tr>` + g.rows.map(rowHtml).join('')).join('')
     : sc.rows.map(rowHtml).join('');
-  return `<div class="bd-title"><span>${esc(sc.title)}${S.event.rounds > 1 ? ' · total' : ''}${sc.page ? ' (cont.)' : ''}</span>${dots()}</div>
+  return `<div class="bd-title"><span>${esc(sc.title)}${S.event.scoring === 'net' ? ' · net' : ''}${S.event.rounds > 1 ? ' · total' : ''}${sc.page ? ' (cont.)' : ''}</span>${dots()}</div>
   <table class="lb">${body}</table>`;
 }
 
