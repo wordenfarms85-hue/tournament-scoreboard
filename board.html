@@ -230,7 +230,7 @@ function buildScreens(s) {
   const started = lb.filter(r => r.thru > 0);
   const flights = [...new Set(lb.map(r => r.flight).filter(Boolean))].sort();
   if (V2 && flights.length > 1) {
-    const MAX = ROWS + 2;
+    const MAX = matchMedia('(orientation: portrait)').matches ? 16 : ROWS + 2;
     let page = [];
     const flush = () => { if (page.length) out.push({ type: 'lb', title: 'Leaderboard', groups: page, rows: page.flatMap(g => g.rows), page: 0 }); page = []; };
     for (const f of flights) {
