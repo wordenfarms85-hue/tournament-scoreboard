@@ -132,7 +132,7 @@
       </div>
       <table><thead><tr><th>Team</th><th>Players</th><th style="width:70px">Flight</th><th style="width:80px" id="startTh">Start</th><th style="width:90px">Code</th><th style="width:170px">Scored by</th><th style="width:40px"></th></tr></thead>
       <tbody id="teams"></tbody></table>
-      <div class="btns" style="margin-top:10px"><button class="ghost" onclick="addTeam()">+ Add team</button>
+      <div class="btns" style="margin-top:10px"><button class="ghost" onclick="addTeam()">+ Add team</button><button class="ghost" onclick="addOpenSpots()">+ Add open spots</button>
         <button class="ghost" onclick="autoPair()">Auto-pair scorers</button></div>
       <div class="note" style="font-size:13px;color:var(--muted);margin-top:8px">Auto-pair: teams starting on the same hole score each other. Save after changing teams.</div>
     </div>
@@ -158,7 +158,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612282000"></script>
+<script src="common.js?v=202612291125"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -365,7 +365,7 @@ async function fillTeeTimes() {
 
 function drawTeams() {
   $('teams').innerHTML = D.teams.map((t, i) => `<tr>
-    <td><input data-i="${i}" data-k="name" value="${esc(t.name)}"></td>
+    <td><input data-i="${i}" data-k="name" value="${isOpenSpot(t.name) ? '' : esc(t.name)}" placeholder="Open spot"></td>
     <td><input data-i="${i}" data-k="players" value="${esc(t.players || '')}"></td>
     <td><input data-i="${i}" data-k="flight" value="${esc(t.flight || '')}"></td>
     <td>${teeMode() ? `<div style="display:flex;gap:4px"><input data-i="${i}" data-k="teeTime" type="time" value="${esc(t.teeTime || '')}" style="min-width:96px">
@@ -380,6 +380,15 @@ function drawTeams() {
 
 function readTeams() {
   document.querySelectorAll('#teams input, #teams select').forEach(inp => { D.teams[+inp.dataset.i][inp.dataset.k] = inp.value; });
+}
+function addOpenSpots() {
+  readTeams();
+  const n = parseInt(prompt('How many open spots to add?', '4')) || 0; if (n < 1) return;
+  const room = D.event.plan === 'pro' ? 200 : Math.max(0, FREE_TEAMS - D.teams.length);
+  for (let k = 0; k < Math.min(n, room); k++)
+    D.teams.push({ name: '', players: '', flight: '', startHole: (D.teams.length % 18) + 1, code: String(1000 + Math.floor(Math.random() * 9000)) });
+  drawTeams();
+  $('saveMsg').textContent = 'Open spots added. Fill in tee times if you want, then tap Save event. Type a team name in later.'; $('saveMsg').className = 'msg ok';
 }
 function addTeam() {
   readTeams();
@@ -406,7 +415,8 @@ async function saveAll() {
       scoreMode: $('evMode').value, startType: $('evStart').value,
       rounds: +$('evRounds').value || 1, currentRound: D.event.currentRound || 1,
     },
-    teams: D.teams, sponsors,
+    // blank team rows are saved as open spots so the slot (and its tee time) is kept
+    teams: (() => { let k = 0; return D.teams.map(t => (t.name || '').trim() ? t : { ...t, name: 'Open spot ' + (++k) }); })(), sponsors,
     titleSponsor: { name: $('tsName').value, tagline: $('tsTag').value },
   };
   const m = $('saveMsg');
@@ -518,7 +528,8 @@ $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 if (PIN) signIn();
 if (EVENT) api.state().then(st => { if (st.event.isDemo) { $('demoHint').style.display = ''; if (!$('pin').value) $('pin').value = '1234'; } }).catch(() => {});
 </script>
-<script src="assets/hit.js" defer>
+<script src="assets/hit.js" defer></script>
+<script>
 // Jump menu: one tap to any section of admin
 (function () {
   const panel = $('panel'); if (!panel) return;

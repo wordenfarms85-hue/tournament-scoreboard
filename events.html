@@ -96,7 +96,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
-<script src="common.js?v=202612282000"></script>
+<script src="common.js?v=202612291125"></script>
 <script>
 const $ = id => document.getElementById(id);
 function openEvent() {
@@ -121,7 +121,7 @@ if (!EVENT) {
     `<a class="hole-btn" style="margin:0" href="${eventLink('board.html?hole=' + (i + 1))}">${i + 1}<small>board</small></a>`).join('');
   api.state().then(s => { $('evName').textContent = s.event.name;
     if (s.event.startType === 'teetimes') {
-      const ts = s.teams.filter(t => t.teeTime).sort((a, b) => a.teeTime.localeCompare(b.teeTime) || (a.startHole || 1) - (b.startHole || 1));
+      const ts = s.teams.filter(t => t.teeTime && !t.open).sort((a, b) => a.teeTime.localeCompare(b.teeTime) || (a.startHole || 1) - (b.startHole || 1));
       if (ts.length) { $('teeCard').style.display = '';
         $('teeRows').innerHTML = ts.map(t => `<tr><td><b>${esc(fmtTee(t.teeTime))}</b></td><td>No. ${+t.startHole || 1}</td><td>${esc(t.name)}</td><td>${esc(t.players || '')}</td></tr>`).join(''); }
     }

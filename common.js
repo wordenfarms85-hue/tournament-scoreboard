@@ -158,12 +158,14 @@ function compute(ev, teams, entries, feed, mulls = []) {
   });
   rows.sort((a, b) => (a.totalHoles === 0) - (b.totalHoles === 0) || a.toPar - b.toPar || b.totalHoles - a.totalHoles ||
     a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-  const leaderboard = rank(rows.map(r => ({ ...r, thru: r.thru, _played: r.totalHoles })));
+  // Open spots (rows the organizer saved blank, named "Open spot N") stay off leaderboards and skins until filled in
+  const real = rows.filter(r => !isOpenSpot(r.name));
+  const leaderboard = rank(real.map(r => ({ ...r, thru: r.thru, _played: r.totalHoles })));
 
   // skins are per round: today's round
-  const skins = []; let carry = 0; const n = rows.length;
+  const skins = []; let carry = 0; const n = real.length;
   for (let h = 1; h <= 18; h++) {
-    const posted = rows.filter(r => r.holes[h]).map(r => [r.name, r.holes[h]]);
+    const posted = real.filter(r => r.holes[h]).map(r => [r.name, r.holes[h]]);
     if (!n || posted.length < n) { skins.push({ hole: h, status: 'open', posted: posted.length, of: n }); continue; }
     const best = Math.min(...posted.map(p => p[1]));
     const win = posted.filter(p => p[1] === best);
@@ -177,11 +179,12 @@ function compute(ev, teams, entries, feed, mulls = []) {
   }
   return {
     event, leaderboard, skins,
-    teams: teams.map(t => ({ id: t.id, name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, teeTime: t.tee_time || '', scorer: t.scorer })),
+    teams: teams.map(t => ({ id: t.id, open: isOpenSpot(t.name), name: t.name, players: t.players, flight: t.flight, startHole: t.start_hole, teeTime: t.tee_time || '', scorer: t.scorer })),
     sponsors: ev.sponsors || {}, titleSponsor: ev.title_sponsor || {},
     feed: feed.map(f => ({ t: Date.parse(f.t) / 1000, text: f.text, kind: f.kind })),
   };
 }
+function isOpenSpot(name) { return /^Open spot \d+$/.test(name || ''); }
 function hashOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 
 const api = {
