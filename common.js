@@ -273,7 +273,7 @@ const api = {
     return { ok: true, state: {
       event: { name: e.name, format: e.format, pars: e.pars, skins: e.skins, carryover: e.carryover,
         skinValue: +e.skin_value, requireTeamCode: e.require_team_code, scoreMode: e.score_mode,
-        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {}, plan: e.plan || 'free', startType: e.start_type || 'shotgun' },
+        rounds: e.rounds || 1, currentRound: e.current_round || 1, course: e.course || {}, plan: e.plan || 'free', startType: e.start_type || 'shotgun', startSetup: e.start_setup || {} },
       teams: g.teams || [], sponsors: e.sponsors || {}, titleSponsor: e.title_sponsor || {},
     } };
   },

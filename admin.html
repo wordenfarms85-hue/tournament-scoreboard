@@ -174,7 +174,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291210"></script>
+<script src="common.js?v=202612291232"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -259,6 +259,15 @@ function fill(state) {
   $('evSkins').checked = !!e.skins; $('evCarry').checked = !!e.carryover;
   $('evSkinVal').value = e.skinValue || 0; $('evCode').checked = !!e.requireTeamCode;
   $('evMode').value = e.scoreMode || 'self';
+  // Start setup remembers its settings with the event
+  const ss = e.startSetup || {};
+  for (const k of ['sgPer', 'sgDouble', 'tgFirst', 'tgGap', 'tgPer', 'tgOrder']) if (ss[k] !== undefined && ss[k] !== null) $(k).value = ss[k];
+  if (ss.tgSplit !== undefined) $('tgSplit').checked = !!ss.tgSplit;
+  if (ss.sgPer === undefined && D.teams.length) { // older events: guess teams per box from how the holes are filled
+    const cnt = {}; D.teams.forEach(t => cnt[+t.startHole || 1] = (cnt[+t.startHole || 1] || 0) + 1);
+    const freq = {}; Object.values(cnt).forEach(n => freq[n] = (freq[n] || 0) + 1);
+    $('sgPer').value = Object.entries(freq).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+  }
   $('evStart').value = e.startType || 'shotgun'; setStartUI();
   $('evStart').onchange = () => { readTeams(); setStartUI(); drawTeams(); };
   $('evRounds').value = e.rounds || 1;
@@ -502,6 +511,7 @@ async function saveAll() {
       skins: $('evSkins').checked, carryover: $('evCarry').checked,
       skinValue: +$('evSkinVal').value || 0, requireTeamCode: $('evCode').checked,
       scoreMode: $('evMode').value, startType: $('evStart').value,
+      startSetup: { sgPer: $('sgPer').value, sgDouble: $('sgDouble').value, tgFirst: $('tgFirst').value, tgGap: $('tgGap').value, tgPer: $('tgPer').value, tgOrder: $('tgOrder').value, tgSplit: $('tgSplit').checked },
       rounds: +$('evRounds').value || 1, currentRound: D.event.currentRound || 1,
     },
     // blank team rows are saved as open spots so the slot (and its tee time) is kept
