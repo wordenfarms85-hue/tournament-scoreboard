@@ -151,7 +151,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
-<script src="courses.js?v=202612282100"></script>
+<script src="courses.js?v=202612282130"></script>
 <script src="common.js?v=202612282000"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
@@ -395,7 +395,7 @@ function trackMoves(s) {
 function moveFor(r) { const m = MOVES[r.id]; if (!m || Date.now() > m.until) return null; return { d: m.d, fresh: Date.now() - m.at < 3000 }; }
 function moveTag(r) { const m = moveFor(r); return m ? `<span class="mv ${m.d > 0 ? 'up' : 'down'}">${m.d > 0 ? '&#9650;' : '&#9660;'}${Math.abs(m.d)}</span>` : ''; }
 
-function holeMap(h, g) {
+function holeMap(h, g, par) {
   // Real hole from map data (OpenStreetMap or traced): turned so the tee is at the bottom and the green at the top.
   if (!g || !g.line || g.line.length < 2) return null;
   const lat0 = g.line[0][0], kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110540;
@@ -416,6 +416,20 @@ function holeMap(h, g) {
   const rough = `<path d="M${g.line.map(P).join('L')}" fill="none" stroke="#3d6a3a" stroke-width="${Math.min(52 * kx2, 64).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const poly = (ps, fill, extra = '') => ps && ps.length > 2 ? `<path d="M${ps.map(P).join('L')}Z" fill="${fill}" ${extra}/>` : '';
   const all = (list, fill, extra) => (list || []).map(ps => poly(ps, fill, extra)).join('');
+  // Traced holes only have a line (tee, bends, green): draw the fairway along it, plus the green and tee
+  const pts = g.line.map(XY), seg = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1])), tot = seg.reduce((a, b) => a + b, 0);
+  const at = d => { for (let i = 0; i < seg.length; i++) { if (d <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, d / seg[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]; } d -= seg[i]; } };
+  const sub = (a, b) => { const out = [at(a)]; let acc = 0; seg.forEach((L, i) => { acc += L; if (acc > a && acc < b) out.push(pts[i + 1]); }); out.push(at(b)); return out.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L'); };
+  const mpp = 1 / ky2; // metres per unit along the line, near enough
+  let autoFw = '';
+  if (!(g.fairway && g.fairway.length) && (par || 4) >= 4 && tot > 0) {
+    const a = Math.min(tot * .38, 150 / mpp), b = Math.max(a + 10, tot - 30 / mpp);
+    autoFw = `<path d="M${sub(a, b)}" fill="none" stroke="#5e9c4c" stroke-width="${Math.min(30 * kx2, 40).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  const gEnd = pts[pts.length - 1], gPrev = pts[pts.length - 2];
+  const autoGreen = g.green ? '' : `<ellipse cx="${gEnd[0].toFixed(1)}" cy="${gEnd[1].toFixed(1)}" rx="${Math.min(13 * kx2, 26).toFixed(1)}" ry="${Math.min(15 * ky2, 22).toFixed(1)}" fill="url(#grn${h})" stroke="#b9eb9b" stroke-width="1" transform="rotate(${(Math.atan2(gEnd[0] - gPrev[0], gPrev[1] - gEnd[1]) * 180 / Math.PI).toFixed(0)} ${gEnd[0].toFixed(1)} ${gEnd[1].toFixed(1)})"/>`;
+  const t0 = pts[0], t1 = pts[1], ta = Math.atan2(t1[0] - t0[0], t0[1] - t1[1]) * 180 / Math.PI;
+  const autoTee = (g.tees && g.tees.length) ? '' : `<rect x="${(t0[0] - 7).toFixed(1)}" y="${(t0[1] - 9).toFixed(1)}" width="14" height="18" rx="3" fill="#7cc061" stroke="#f3ead7" stroke-width="1.2" transform="rotate(${ta.toFixed(0)} ${t0[0].toFixed(1)} ${t0[1].toFixed(1)})"/>`;
   const pin = P(g.line[g.line.length - 1]).split(' ').map(Number);
   const ln = g.line.map(P).join('L');
   return `<svg viewBox="0 0 260 300" role="img" aria-label="Hole ${h} layout">
@@ -425,9 +439,9 @@ function holeMap(h, g) {
     <g clip-path="url(#hc${h})">
       ${rough}
       ${all(g.water, '#3c7aa0', 'stroke="#6aa7c9" stroke-width="1"')}
-      ${all(g.fairway, '#5e9c4c', 'stroke="#6fae5b" stroke-width="1"')}
-      ${all(g.tees, '#7cc061', 'stroke="#f3ead7" stroke-width="1.2"')}
-      ${poly(g.green, `url(#grn${h})`, 'stroke="#b9eb9b" stroke-width="1"')}
+      ${all(g.fairway, '#5e9c4c', 'stroke="#6fae5b" stroke-width="1"')}${autoFw}
+      ${all(g.tees, '#7cc061', 'stroke="#f3ead7" stroke-width="1.2"')}${autoTee}
+      ${poly(g.green, `url(#grn${h})`, 'stroke="#b9eb9b" stroke-width="1"')}${autoGreen}
       ${all(g.bunkers, '#e6d3a1')}
       <path d="M${ln}" fill="none" stroke="rgba(243,234,215,.55)" stroke-width="1.6" stroke-dasharray="5 5"/>
       <line x1="${pin[0]}" y1="${pin[1]}" x2="${pin[0]}" y2="${pin[1] - 30}" stroke="#f3ead7" stroke-width="2.4"/>
@@ -480,7 +494,7 @@ function renderCard(s) {
   }
   const html = `<div class="hc-head"><div class="l">THE HOLE</div><div class="l" style="color:var(--muted);letter-spacing:.12em">${esc(s.event.course && s.event.course.name || '')}</div></div>
     <div class="hc-stats"><div><b>${esc(String(par))}</b><span>PAR</span></div><div><b>${y ? esc(String(parseInt(y))) : '–'}</b><span>YARDS</span></div><div><b>${si || '–'}</b><span>HCP</span></div></div>
-    <div class="hc-art">${holeMap(h, geoFor(s.event.course, h)) || holeArt(h, par, y)}</div>${(geoFor(s.event.course, h) || {}).src === 'osm' ? '<div class="hc-src">Map data © OpenStreetMap contributors</div>' : ''}
+    <div class="hc-art">${holeMap(h, geoFor(s.event.course, h), par) || holeArt(h, par, y)}</div>${(geoFor(s.event.course, h) || {}).src === 'osm' ? '<div class="hc-src">Map data © OpenStreetMap contributors</div>' : ''}
     <div class="hc-today">${today}</div>
     <div class="hc-foot">${MARK}<span>Foretally</span><small style="font-weight:500;opacity:.8">· mulliganoutfitters.golf</small></div>`;
   const el = document.getElementById('holeCard');

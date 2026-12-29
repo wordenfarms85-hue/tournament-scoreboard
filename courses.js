@@ -121,6 +121,71 @@ function mountCourseSearch(el, onAdded) {
   q.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); run(); } });
 }
 
+// ---------- trace hole shapes (tee, bends, green) for the hole boards ----------
+async function openHoleTracer(box, c, done) {
+  const n = c.holes == 9 ? 9 : 18;
+  c.holes_geo = Array.from({ length: n }, (_, i) => (c.holes_geo || [])[i] || null);
+  c.greens = Array.from({ length: n }, (_, i) => (c.greens || [])[i] || null);
+  let hole = 1, pts = [], fresh = true;
+  const teeYds = i => { const t = (c.tees || []).find(t => t.yards && +t.yards[i]); return t ? +t.yards[i] : null; };
+  box.innerHTML = `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <b>Hole</b> <select data-m="hole">${Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select>
+      <span data-m="yds" class="note"></span></div>
+    <div data-m="map" style="height:440px;border-radius:8px;margin-top:8px;background:#203"></div>
+    <div class="note" data-m="note" style="margin-top:6px"></div>
+    <div class="btns" style="margin-top:6px"><button class="sm" data-m="next">Save hole, next</button><button class="ghost sm" data-m="undo">Undo point</button>
+      <button class="ghost sm" data-m="clear">Clear hole</button><button class="ghost sm" data-m="done">Done</button></div>
+    <div style="font-size:11px;color:var(--muted)">Imagery © Esri, Maxar, Earthstar Geographics</div></div>`;
+  const q = s => box.querySelector(`[data-m="${s}"]`);
+  try { await loadLeaflet(); } catch (err) { q('note').textContent = err.message; return; }
+  const map = L.map(q('map'), { zoomControl: true, maxZoom: 20 });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19 }).addTo(map);
+  const layer = L.layerGroup().addTo(map);
+  const dot = (p, color, label) => L.marker(p, { icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
+    html: `<div style="width:22px;height:22px;border-radius:50%;background:${color};border:2px solid #fff;color:#111;font:700 11px sans-serif;display:flex;align-items:center;justify-content:center">${label || ''}</div>` }) });
+  const yds = line => line.slice(1).reduce((a, p, i) => a + map.distance(line[i], p), 0) * 1.0936;
+  function draw() {
+    layer.clearLayers();
+    c.holes_geo.forEach((g, i) => { if (g && g.line && i !== hole - 1) L.polyline(g.line, { color: '#fff', weight: 2, opacity: .45, dashArray: '4 4' }).addTo(layer); });
+    if (pts.length > 1) L.polyline(pts, { color: '#f0d58a', weight: 4 }).addTo(layer);
+    pts.forEach((p, i) => dot(p, i === 0 ? '#7cc061' : i === pts.length - 1 && pts.length > 1 ? '#f0d58a' : '#fff', i === 0 ? 'T' : i === pts.length - 1 && pts.length > 1 ? hole : '').addTo(layer));
+    const card = teeYds(hole - 1);
+    q('yds').textContent = pts.length > 1 ? `Traced ${Math.round(yds(pts))} yds${card ? ' · card ' + card : ''}` : (card ? `Card ${card} yds` : '');
+    q('note').textContent = pts.length === 0 ? `Hole ${hole}: tap the tee.` : pts.length === 1 ? 'Now tap each bend in the fairway (if any), then the middle of the green.'
+      : `Last tap is the green. Tap more to keep going, Undo to take one back, or "Save hole, next".`;
+  }
+  function load(h) {
+    hole = h; q('hole').value = h;
+    const g = c.holes_geo[h - 1]; pts = g && g.line ? g.line.map(p => [p[0], p[1]]) : []; fresh = true;
+    const all = c.holes_geo.filter(Boolean).flatMap(x => x.line || []).concat(c.greens.filter(Boolean).map(x => [x.lat, x.lng]));
+    if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.35), { maxZoom: 18 });
+    else if (all.length) map.fitBounds(L.latLngBounds(all).pad(0.1), { maxZoom: 17 });
+    draw();
+  }
+  function save() {
+    if (pts.length < 2) return;
+    const g = c.holes_geo[hole - 1] || {};
+    const line = pts.map(p => [+p[0].toFixed(6), +p[1].toFixed(6)]);
+    // A hand trace replaces drawn tees/green/fairway that no longer match; OSM water and bunkers stay
+    c.holes_geo[hole - 1] = { line, src: 'traced', bunkers: g.bunkers || [], water: g.water || [] };
+    const end = line[line.length - 1]; c.greens[hole - 1] = { lat: end[0], lng: end[1] };
+  }
+  setTimeout(() => map.invalidateSize(), 200); setTimeout(() => map.invalidateSize(), 800);
+  map.setView([39.5, -98.5], 4);
+  if (!c.holes_geo.some(Boolean) && !c.greens.some(Boolean) && c.name) {
+    try { const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent([c.name, c.city, c.state].filter(Boolean).join(', ')));
+      const hit = (await r.json())[0]; if (hit) map.setView([+hit.lat, +hit.lon], 16); } catch (e) {}
+  }
+  load(1);
+  map.on('click', ev => { if (fresh && pts.length >= 2) pts = []; fresh = false; pts.push([ev.latlng.lat, ev.latlng.lng]); draw(); });
+  q('hole').onchange = () => { save(); load(+q('hole').value); };
+  q('undo').onclick = () => { fresh = false; pts.pop(); draw(); };
+  q('clear').onclick = () => { pts = []; fresh = false; c.holes_geo[hole - 1] = null; draw(); };
+  q('next').onclick = () => { save(); load(hole < n ? hole + 1 : 1); };
+  q('done').onclick = () => { save(); map.remove(); box.innerHTML = ''; done(); };
+}
+
 // ---------- tap-to-place green map (Leaflet + Esri satellite) ----------
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
@@ -284,6 +349,10 @@ function mountCoursePicker(el, opts) {
       <div class="btns" style="margin-top:4px"><button class="ghost sm" data-c="greens">${(c.greens || []).filter(Boolean).length ? 'Edit' : 'Set'} green locations on the map</button>
         <span class="note" style="align-self:center">${(c.greens || []).slice(0, c.holes == 9 ? 9 : 18).filter(Boolean).length} of ${c.holes == 9 ? 9 : 18} set</span></div>
       <div data-c="greenmap"></div>
+      <div style="margin-top:12px;font-size:12px;color:var(--muted)">Hole shapes (doglegs) for the hole boards</div>
+      <div class="btns" style="margin-top:4px"><button class="ghost sm" data-c="trace">Trace hole shapes on the map</button>
+        <span class="note" style="align-self:center">${(c.holes_geo || []).slice(0, c.holes == 9 ? 9 : 18).filter(g => g && g.line).length} of ${c.holes == 9 ? 9 : 18} drawn</span></div>
+      <div data-c="tracemap"></div>
       <label>Source / notes</label><input data-f="source" value="${e(c.source)}">
       <label style="margin-top:8px"><input type="checkbox" data-f="verified" ${c.verified ? 'checked' : ''}>Checked against the club's scorecard</label>
       <div class="btns" style="margin-top:10px"><button data-c="save">Save course</button><button class="ghost" data-c="cancel">Cancel</button></div>
@@ -296,12 +365,14 @@ function mountCoursePicker(el, opts) {
       if (!c.si[i + 9] || c.si[i + 9] === c.si[i]) c.si[i + 9] = Math.min(18, c.si[i] * 2 > 18 ? c.si[i] + 1 : c.si[i] * 2); } drawEditor(); };
     q('[data-f="holes"]').onchange = () => { read(); drawEditor(); };
     q('[data-c="greens"]').onclick = () => { read(); openGreenMap(q('[data-c="greenmap"]'), c, () => drawEditor()); };
+    q('[data-c="trace"]').onclick = () => { read(); openHoleTracer(q('[data-c="tracemap"]'), c, () => drawEditor()); };
     q('[data-c="cancel"]').onclick = () => { editing = null; draw(); };
     q('[data-c="save"]').onclick = async () => {
       read();
       const body = { ...c, pars: c.pars.map(Number), si: c.si.map(Number),
         tees: c.tees.filter(t => t.name).map(t => ({ name: t.name, rating: +t.rating || null, slope: +t.slope || null, yards: t.yards.map(v => +v || null) })),
-        greens: Array.from({ length: c.holes == 9 ? 9 : 18 }, (_, i) => (c.greens || [])[i] || null) };
+        greens: Array.from({ length: c.holes == 9 ? 9 : 18 }, (_, i) => (c.greens || [])[i] || null),
+        holes_geo: c.holes_geo ? Array.from({ length: c.holes == 9 ? 9 : 18 }, (_, i) => c.holes_geo[i] || null) : null };
       if (body.pars.some(p => p < 3 || p > 6)) return msg('Pars must be 3–6', true);
       if (new Set(body.si).size !== 18 || body.si.some(x => x < 1 || x > 18)) return msg('Handicaps need each number 1–18 once', true);
       try {
