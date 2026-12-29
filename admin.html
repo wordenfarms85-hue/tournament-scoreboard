@@ -127,7 +127,7 @@
         <option value="shotgun">Shotgun (everyone at once)</option><option value="teetimes">Tee times</option></select></div></div>
       <div id="shotGen" style="display:none">
         <div class="row">
-          <div><label>Teams per hole</label><input id="sgPer" type="number" min="1" max="6" value="1" onchange="readTeams();"></div>
+          <div><label>Teams per hole</label><input id="sgPer" type="number" min="1" max="6" value="1" onchange="readTeams();drawTeams()"></div>
           <div><label>Plus one more group on</label><select id="sgDouble">
             <option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option>
             <option value="all">Every hole</option><option value="">No extra groups</option></select></div>
@@ -424,7 +424,10 @@ async function fillTeeTimes() {
 }
 
 function drawTeams() {
-  const lbl = startLabels(D.teams);
+  // Gold A/B letters only on holes that got an extra group beyond the normal teams per hole
+  const lbl = startLabels(D.teams), base = Math.max(1, +($('sgPer') && $('sgPer').value) || 1), onHole = {};
+  D.teams.forEach(t => { const h = +t.startHole || 1; onHole[h] = (onHole[h] || 0) + 1; });
+  D.teams.forEach((t, i) => { if (onHole[+t.startHole || 1] <= base) lbl[i] = String(+t.startHole || 1); });
   $('teams').innerHTML = D.teams.map((t, i) => `<tr>
     <td><input data-i="${i}" data-k="name" value="${isOpenSpot(t.name) ? '' : esc(t.name)}" placeholder="Open spot"></td>
     <td><input data-i="${i}" data-k="players" value="${esc(t.players || '')}"></td>
