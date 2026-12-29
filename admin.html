@@ -128,8 +128,8 @@
         <option value="shotgun">Shotgun (everyone at once)</option><option value="teetimes">Tee times</option></select></div></div>
       <div id="shotGen" style="display:none">
         <div class="row">
-          <div><label>Teams per tee box</label><input id="sgPer" type="number" min="1" max="6" value="1" onchange="readTeams();drawTeams()"></div>
-          <div><label>Second tee box (A and B) on</label><select id="sgDouble">
+          <div><label>Teams per tee box</label><input id="sgPer" type="number" min="1" max="6" value="1" onchange="fillStartHoles()"></div>
+          <div><label>Second tee box (A and B) on</label><select id="sgDouble" onchange="fillStartHoles()">
             <option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option>
             <option value="all">Every hole</option><option value="">No second boxes</option></select></div>
         </div>
@@ -137,12 +137,12 @@
       </div>
       <div id="teeGen" style="display:none">
         <div class="row">
-          <div><label>First tee time</label><input id="tgFirst" type="time" value="08:00"></div>
-          <div><label>Minutes between groups</label><input id="tgGap" type="number" min="4" max="30" value="10"></div>
-          <div><label>Teams per tee time</label><input id="tgPer" type="number" min="1" max="6" value="1"></div>
-          <div><label>Order</label><select id="tgOrder"><option value="listed">As listed below</option><option value="standings">By standings (leaders go last)</option></select></div>
+          <div><label>First tee time</label><input id="tgFirst" type="time" value="08:00" onchange="fillTeeTimes()"></div>
+          <div><label>Minutes between groups</label><input id="tgGap" type="number" min="4" max="30" value="10" onchange="fillTeeTimes()"></div>
+          <div><label>Teams per tee time</label><input id="tgPer" type="number" min="1" max="6" value="1" onchange="fillTeeTimes()"></div>
+          <div><label>Order</label><select id="tgOrder" onchange="fillTeeTimes()"><option value="listed">As listed below</option><option value="standings">By standings (leaders go last)</option></select></div>
         </div>
-        <label><input type="checkbox" id="tgSplit"> Split tee: send groups off No. 1 and No. 10 at the same time</label>
+        <label><input type="checkbox" id="tgSplit" onchange="fillTeeTimes()"> Split tee: send groups off No. 1 and No. 10 at the same time</label>
         <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillTeeTimes()">Fill in tee times</button></div>
       </div>
       </div>
