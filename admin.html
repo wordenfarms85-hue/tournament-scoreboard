@@ -21,7 +21,7 @@
   </div>
 
   <div id="practiceBar" class="card" style="display:none;border:2px solid var(--gold)"><b style="color:var(--gold)">Practice event.</b>
-    Set it up any way you like and use Quick test to play it out on the boards. Phones can't post real scores here, and it's deleted after 7 days.
+    <b>Step 1: <a href="#" onclick="document.getElementById('courseCard').scrollIntoView({behavior:'smooth'});return false">pick your course</a></b>, then set it up any way you like and use Quick test to play it out on the boards. Phones can't post real scores here, and it's deleted after 7 days.
     Ready for the real thing? <a href="foretally.html">Get Foretally for your event</a>.</div>
   <div id="panel" style="display:none">
     <div class="card" id="planCard" style="display:none"></div>
@@ -94,7 +94,7 @@
       <div id="annList" style="color:var(--muted)">Nothing sent yet.</div>
     </div>
 
-    <div class="card">
+    <div class="card" id="courseCard">
       <h2>Course</h2>
       <p style="color:var(--muted);font-size:13px;margin-top:0">Pick the course to fill in par for all 18 holes and show yardages on the boards and phones.</p>
       <div id="coursePicker"></div>
@@ -190,6 +190,7 @@ async function signIn() {
     sessionStorage.setItem('pin', PIN);
     $('login').style.display = 'none'; $('panel').style.display = '';
     fill(r.state); refreshDisputes(); refreshExtras(true);
+    if (new URLSearchParams(location.search).get('go') === 'course') setTimeout(() => { const c = $('courseCard'); c.style.outline = '3px solid var(--gold)'; c.scrollIntoView({ behavior: 'smooth' }); }, 600);
   } catch (e) { $('loginMsg').textContent = e.message; $('loginMsg').className = 'msg err'; }
 }
 
@@ -645,7 +646,7 @@ async function startPractice() {
     const r = await rpc('create_practice_event', { p_from: EVENT });
     try { sessionStorage.setItem('practicePin:' + r.slug, r.pin); sessionStorage.setItem('pin', r.pin); } catch (e) {}
     alert(`Your practice event is ready.\n\nEvent code: ${r.slug}\nAdmin PIN: ${r.pin}\n\nWrite these down if you want to come back to it.`);
-    location.href = 'admin.html?e=' + encodeURIComponent(r.slug);
+    location.href = 'admin.html?e=' + encodeURIComponent(r.slug) + '&go=course';
   } catch (e) { alert(e.message); }
 }
 // Real events start from scratch: no demo tools, just a Start over box at the bottom
