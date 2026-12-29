@@ -342,6 +342,11 @@ function fmtHcp(n) { return (Math.round(n * 10) / 10).toFixed(1); }
 function fmtDate(d) { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString([], { month: 'short', day: 'numeric' }); }
 const FORMAT_NAMES = { match: 'Match play points', stroke: 'Net stroke play', stableford: 'Stableford points' };
 
+// Which tiers play together: AB/CD (default), AC/BD or AD/BC
+function leagueGroups(S) {
+  const p = ((S && S.start) || {}).pairs || 'ab';
+  return p === 'ac' ? [['A', 'C'], ['B', 'D']] : p === 'ad' ? [['A', 'D'], ['B', 'C']] : [['A', 'B'], ['C', 'D']];
+}
 // Shotgun starts for league nights. Each matchup is two foursomes (A & B players, C & D players), or one group if set.
 // Holes of that week's nine fill in order; holes picked for a second tee box take an A box and a B box.
 // Returns { '<matchupId>:ab': '4A', '<matchupId>:cd': '5', '<matchupId>:all': '2' }

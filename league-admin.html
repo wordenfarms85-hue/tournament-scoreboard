@@ -119,7 +119,8 @@
         <div style="font-weight:800;color:var(--gold);margin-bottom:6px">How groups start</div>
         <div class="row">
           <div><label>Start</label><select id="stType" onchange="startHelp()"><option value="">Everyone off No. 1 (or 10)</option><option value="shotgun">Shotgun</option></select></div>
-          <div class="sg"><label>Groups per match</label><select id="stFours" onchange="startHelp()"><option value="2">Two foursomes (A&amp;B, C&amp;D)</option><option value="1">One group (all 8)</option></select></div>
+          <div><label>Groups per match</label><select id="stFours" onchange="startHelp()"><option value="2">Two foursomes</option><option value="1">One group (all 8)</option></select></div>
+          <div id="pairWrap"><label>Who plays together</label><select id="stPairs" onchange="startHelp()"><option value="ab">A &amp; B · C &amp; D</option><option value="ac">A &amp; C · B &amp; D</option><option value="ad">A &amp; D · B &amp; C</option></select></div>
           <div class="sg"><label>Groups per tee box</label><input id="stPer" type="number" min="1" max="4" value="1" onchange="startHelp()"></div>
           <div class="sg"><label>Second tee box (A and B) on</label><select id="stSecond" onchange="startHelp()">
             <option value="">No second boxes</option><option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option><option value="all">Every hole</option></select></div>
@@ -145,7 +146,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="league.js?v=202612291240"></script>
+<script src="league.js?v=202612291245"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -192,7 +193,7 @@
     $('hPct').value = H.pct; $('hRounds').value = H.rounds; $('hMin').value = H.minRounds; $('hMax').value = H.max;
     $('nineMode').value = S.nineMode || 'alternate';
     const st = S.start || {};
-    $('stType').value = st.type || ''; $('stFours').value = String(st.foursomes || 2); $('stPer').value = st.perBox || 1; $('stSecond').value = st.second ?? '';
+    $('stType').value = st.type || ''; $('stFours').value = String(st.foursomes || 2); $('stPairs').value = st.pairs || 'ab'; $('stPer').value = st.perBox || 1; $('stSecond').value = st.second ?? '';
     const row = (label, key, from) => `<span>${label}</span>` + Array.from({ length: 9 }, (_, i) =>
       `<input type="number" data-${key}="${from + i}" value="${S[key === 'par' ? 'pars' : 'si'][from + i]}">`).join('');
     $('siGrid').innerHTML = `<span></span>${Array.from({ length: 9 }, (_, i) => `<span>${i + 1}</span>`).join('')}` +
@@ -243,6 +244,7 @@
   window.startHelp = () => {
     const on = $('stType').value === 'shotgun';
     document.querySelectorAll('.sg').forEach(e => e.style.display = on ? '' : 'none');
+    $('pairWrap').style.display = $('stFours').value === '2' ? '' : 'none';
     if (!on) { $('stHelp').textContent = 'Groups go off the first tee in order.'; return; }
     const pars = Array.from({ length: 18 }, (_, i) => +(document.querySelector(`[data-par="${i}"]`) || {}).value || 4);
     const S2 = { pars, start: { type: 'shotgun', foursomes: +$('stFours').value, perBox: +$('stPer').value || 1, second: $('stSecond').value } };
@@ -263,7 +265,7 @@
     const settings = { ...S, format: $('format').value, points: { ...S.points, ...points }, skins: $('skins').checked,
       hcp: { pct: +$('hPct').value || 90, rounds: +$('hRounds').value || 5, minRounds: +$('hMin').value || 3, max: +$('hMax').value || 18 },
       nineMode: $('nineMode').value, pars, si,
-      start: { type: $('stType').value, foursomes: +$('stFours').value || 2, perBox: +$('stPer').value || 1, second: $('stSecond').value } };
+      start: { type: $('stType').value, foursomes: +$('stFours').value || 2, pairs: $('stPairs').value, perBox: +$('stPer').value || 1, second: $('stSecond').value } };
     try {
       await rpc('league_admin_save', { p_slug: LEAGUE, p_pin: PIN, p_data: { name: $('lName').value, settings,
         scoreCode: $('lCode').value, newPin: $('lPin').value, teams } });

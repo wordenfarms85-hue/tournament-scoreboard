@@ -71,7 +71,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="league.js?v=202612291240"></script>
+<script src="league.js?v=202612291245"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -188,10 +188,11 @@
     $('week').innerHTML = M.weeks.map(x => `<option value="${x.id}" ${x.id === w.id ? 'selected' : ''}>Week ${x.num} · ${fmtDate(x.play_date)} · ${x.nine} 9${x.status === 'final' ? ' (closed)' : ''}</option>`).join('');
     const mu = curMatch();
     $('match').innerHTML = w.matchups.filter(m => m.t2).map(m => `<option value="${m.id}" ${mu && m.id === mu.id ? 'selected' : ''}>${esc(m.t1.name)} vs ${esc(m.t2.name)}</option>`).join('');
-    $('group').innerHTML = [['all', 'All 8'], ['ab', 'A & B'], ['cd', 'C & D']].map(([k, l]) =>
+    const G = leagueGroups(M.S); groups.ab = G[0]; groups.cd = G[1];
+    $('group').innerHTML = [['all', 'All 8'], ['ab', G[0].join(' & ')], ['cd', G[1].join(' & ')]].map(([k, l]) =>
       `<button class="${group === k ? 'on' : ''}" onclick="setGroup('${k}')">${l}</button>`).join('');
     { const ST = leagueStarts(w, M.S); const k = mu ? mu.id + ':' + (ST[mu.id + ':all'] ? 'all' : group === 'cd' ? 'cd' : 'ab') : '';
-      $('startNote').textContent = mu && ST[k] ? (ST[mu.id + ':all'] ? `⛳ Your group starts on ${ST[k]}` : group === 'all' ? `⛳ A & B start on ${ST[mu.id + ':ab']} · C & D on ${ST[mu.id + ':cd']}` : `⛳ Your group starts on ${ST[k]}`) : ''; }
+      $('startNote').textContent = mu && ST[k] ? (ST[mu.id + ':all'] ? `⛳ Your group starts on ${ST[k]}` : group === 'all' ? `⛳ ${G[0].join(' & ')} start on ${ST[mu.id + ':ab']} · ${G[1].join(' & ')} on ${ST[mu.id + ':cd']}` : `⛳ Your group starts on ${ST[k]}`) : ''; }
     if (hole === null) { hole = firstOpenHole(); loadVals(); }
     drawEntry(); drawCard();
   }
