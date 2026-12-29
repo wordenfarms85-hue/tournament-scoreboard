@@ -1,0 +1,8 @@
+# Cloudflare Pages reads this file (GitHub Pages ignores it).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Tracer source code is public but shouldn't show up in search
+/tracer/*
+  X-Robots-Tag: noindex
