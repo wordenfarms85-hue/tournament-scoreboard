@@ -274,6 +274,14 @@ function buildScreens(s) {
     const sp = sponsorFor(s, h);
     if (sp && !seen.has(sp.name)) { seen.add(sp.name); out.push({ type: 'sponsor', hole: h }); }
   }
+  if (CLUB) {
+    // Clubhouse: the leaderboard comes back after every two sponsor/prize/skins screens
+    const lbs = out.filter(x => x.type === 'lb' || x.type === 'tees'), rest = out.filter(x => !lbs.includes(x));
+    if (!rest.length) return out;
+    const mix = [];
+    for (let i = 0; i < rest.length; i += 2) mix.push(...lbs, ...rest.slice(i, i + 2));
+    return mix;
+  }
   return out;
 }
 
