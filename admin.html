@@ -368,9 +368,8 @@ function shotgunSlots() {
   const holes = Array.from({ length: n }, (_, i) => i + 1);
   const dbl = h => pick === 'all' || (pick === '5' && pars[h - 1] >= 5) || (pick === '3' && pars[h - 1] === 3) || (pick === '45' && pars[h - 1] >= 4);
   const per = Math.max(1, Math.min(6, +$('sgPer').value || 1));
-  // Every hole gets one box of teams; doubled holes get a second box (B) of the same size after
-  const slots = holes.flatMap(h => Array(per).fill(h));
-  return slots.concat(pick ? holes.filter(dbl).flatMap(h => Array(per).fill(h)) : []);
+  // Hole by hole: a doubled hole takes its A box and B box in place (1, 2A, 2B, 3...)
+  return holes.flatMap(h => Array(per * (pick && dbl(h) ? 2 : 1)).fill(h));
 }
 function placeNew(t) {
   if (teeMode()) {
