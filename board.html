@@ -165,8 +165,8 @@ const HOLE2_SET = !!HOLE2 || qs('hole2', null) === '0';
 const holeList = () => HOLE2 ? [HOLE, HOLE2] : [HOLE];
 const SUN = qs('sun', (() => { try { return localStorage.getItem('boardSun'); } catch (e) { return null; } })()) === '1';
 if (SUN) document.body.classList.add('sun');
-// New look preview: ?look=2 (remembered on this screen); ?look=1 goes back.
-const LOOK = (() => { const q = qs('look', null); try { if (q) localStorage.setItem('boardLook', q); return q || localStorage.getItem('boardLook') || '1'; } catch (e) { return q || '1'; } })();
+// New look is the default; ?look=1 switches a screen back to the old look (remembered on that screen).
+const LOOK = (() => { const q = qs('look', null); try { if (q) localStorage.setItem('boardLook', q); return q || localStorage.getItem('boardLook') || '2'; } catch (e) { return q || '2'; } })();
 const V2 = LOOK === '2';
 if (V2) document.body.classList.add('v2');
 const ROTATE = (parseInt(qs('rotate', '8')) || 8) * 1000;
