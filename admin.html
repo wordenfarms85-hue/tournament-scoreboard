@@ -26,14 +26,14 @@
       <div id="shareBox" style="color:var(--muted)"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="testCard">
       <h2>Quick test</h2>
       <p data-demo style="color:var(--muted);margin-top:0">Load a fake 10-team, 2-day event (day 1 done, day 2 started), then play it out to watch the boards update.</p>
       <div class="btns">
         <button data-demo onclick="act('demo')">Load demo event</button>
-        <button class="ghost" onclick="act('simulate',{steps:1})">Play 1 hole</button>
-        <button class="ghost" onclick="act('simulate',{steps:3})">Play 3 holes</button>
-        <button class="ghost" id="autoBtn" onclick="toggleAuto()">Auto-play: off</button>
+        <button class="ghost" data-demo onclick="act('simulate',{steps:1})">Play 1 hole</button>
+        <button class="ghost" data-demo onclick="act('simulate',{steps:3})">Play 3 holes</button>
+        <button class="ghost" data-demo id="autoBtn" onclick="toggleAuto()">Auto-play: off</button>
         <button class="danger" onclick="if(confirm('Clear every score?')) act('clearscores')">Clear scores</button>
         <button class="danger" onclick="if(confirm('Wipe the whole event, teams and sponsors?')) act('reset')">Reset all</button>
       </div>
@@ -162,7 +162,7 @@
       <tbody id="spons"></tbody></table>
     </div>
 
-    <div class="card" style="position:sticky;bottom:0">
+    <div class="card" id="saveBar" style="position:sticky;bottom:0">
       <div class="btns"><button onclick="saveAll()">Save event</button>
         <a class="btn ghost" href="all.html" target="_blank">Open all 18 boards</a></div>
       <div class="msg" id="saveMsg"></div>
@@ -238,6 +238,15 @@ async function loadAnn(del, all) {
 
 let picker = null;
 function fill(state) {
+  // Real events start from scratch: no demo tools, just a Start over box at the bottom
+  if (!state.event.isDemo) {
+    const c = $('testCard');
+    if (c && !c.dataset.real) {
+      c.dataset.real = 1; c.querySelector('h2').textContent = 'Start over';
+      c.querySelectorAll('[data-demo]').forEach(e => e.style.display = 'none');
+      c.parentNode.insertBefore(c, $('saveBar'));
+    }
+  }
   loadAnn();
   const ref = state.event.course || {};
   if (!picker) picker = mountCoursePicker($('coursePicker'), { kind: 'event', slug: EVENT, pin: () => PIN, current: ref,
