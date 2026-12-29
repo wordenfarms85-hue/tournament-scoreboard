@@ -135,6 +135,8 @@
     .replay .hd { font-size: 4.4vw; } .replay .hd small { font-size: 3vw; } .replay .sp { font-size: 4vw; }
     .tip { font-size: 3.2vw; }
   }
+  body.club .bd-card { display: none; }
+  body.club .bd-hole .n { font-size: 7vh; }
 </style>
 </head>
 <body class="board">
@@ -156,14 +158,17 @@
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
+// Clubhouse leaderboard: board.html?view=clubhouse (whole field, no hole card, every sponsor)
+const CLUB = qs('view', null) === 'clubhouse' || (!qs('hole', null) && savedHole === 'club');
+if (CLUB) document.body.classList.add('club');
 const HOLE = Math.min(18, Math.max(1, parseInt(qs('hole', savedHole || '0')) || 1));
-const NEED_PICK = !qs('hole', null) && !savedHole;
+const NEED_PICK = !CLUB && !qs('hole', null) && !savedHole;
 // A board can cover two holes: the same tee played twice (1 & 10 on a 9-hole course), or one placed between holes (1 & 2).
 const savedHole2 = (() => { try { return qs('hole', null) ? null : localStorage.getItem('boardHole2'); } catch (e) { return null; } })();
 let HOLE2 = parseInt(qs('hole2', savedHole2 || '0')) || null;
 if (HOLE2 === HOLE || HOLE2 < 1 || HOLE2 > 18) HOLE2 = null;
 const HOLE2_SET = !!HOLE2 || qs('hole2', null) === '0';
-const holeList = () => HOLE2 ? [HOLE, HOLE2] : [HOLE];
+const holeList = () => CLUB ? [] : HOLE2 ? [HOLE, HOLE2] : [HOLE];
 const SUN = qs('sun', (() => { try { return localStorage.getItem('boardSun'); } catch (e) { return null; } })()) === '1';
 if (SUN) document.body.classList.add('sun');
 // New look is the default; ?look=1 switches a screen back to the old look (remembered on that screen).
@@ -171,9 +176,9 @@ const LOOK = (() => { const q = qs('look', null); try { if (q) localStorage.setI
 const V2 = LOOK === '2';
 if (V2) document.body.classList.add('v2');
 const ROTATE = (parseInt(qs('rotate', '8')) || 8) * 1000;
-const ROWS = parseInt(qs('rows', '8')) || 8;
+const ROWS = parseInt(qs('rows', CLUB ? '12' : '8')) || 8;
 let S = null, screens = [], idx = 0, timer = null;
-document.title = 'Hole ' + HOLE + (HOLE2 ? ' & ' + HOLE2 : '') + ' board';
+document.title = CLUB ? 'Clubhouse leaderboard' : 'Hole ' + HOLE + (HOLE2 ? ' & ' + HOLE2 : '') + ' board';
 
 // ---------- tablet kiosk helpers ----------
 function pickHole() {
@@ -185,6 +190,7 @@ function pickHole() {
     <div class="g" style="grid-template-columns:repeat(9,1fr)">${Array.from({ length: 9 }, (_, i) => btn(i + 1, i + 10, `${i + 1}&nbsp;&amp;&nbsp;${i + 10}`)).join('')}</div>
     <div class="g" style="grid-template-columns:repeat(9,1fr)">${Array.from({ length: 9 }, (_, i) => btn(2 * i + 1, 2 * i + 2, `${2 * i + 1}&nbsp;&amp;&nbsp;${2 * i + 2}`)).join('')}</div>
     <div style="color:var(--muted);font-size:2vh">Top row: same tee played twice (9-hole course). Bottom row: board placed between two holes.</div>
+    <div class="g" style="grid-template-columns:1fr"><button data-h="club" data-h2="0">Clubhouse TV: whole leaderboard</button></div>
     <label><input type="checkbox" id="sunBox" ${SUN ? 'checked' : ''}> Sunlight mode (black on white, easier to read outdoors)</label>`;
   d.querySelectorAll('.pickhole button').forEach(b => b.style.fontSize = b.dataset.h2 !== '0' ? '2.4vh' : '');
   d.querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -193,7 +199,9 @@ function pickHole() {
       localStorage.setItem('boardHole2', b.dataset.h2);
       localStorage.setItem('boardSun', d.querySelector('#sunBox').checked ? '1' : '0');
     } catch (e) {}
-    const u = new URL(location.href); u.searchParams.set('hole', b.dataset.h); u.searchParams.set('hole2', b.dataset.h2);
+    const u = new URL(location.href);
+    if (b.dataset.h === 'club') { u.searchParams.delete('hole'); u.searchParams.delete('hole2'); u.searchParams.set('view', 'clubhouse'); }
+    else { u.searchParams.delete('view'); u.searchParams.set('hole', b.dataset.h); u.searchParams.set('hole2', b.dataset.h2); }
     u.searchParams.set('sun', d.querySelector('#sunBox').checked ? '1' : '0');
     location.href = u.toString();
   });
@@ -209,7 +217,7 @@ document.addEventListener('visibilitychange', keepAwake);
 keepAwake();
 // One tap: full screen. Long press (2s): change hole or sunlight mode.
 const tip = document.createElement('div'); tip.className = 'tip';
-tip.textContent = 'Tap for full screen · hold 2 sec to change hole';
+tip.textContent = CLUB ? 'Tap for full screen · hold 2 sec to switch to a hole board' : 'Tap for full screen · hold 2 sec to change hole';
 document.body.appendChild(tip); setTimeout(() => tip.remove(), 8000);
 let hold = null;
 document.addEventListener('pointerdown', () => { hold = setTimeout(() => { hold = null; pickHole(); }, 2000); });
@@ -250,18 +258,19 @@ function buildScreens(s) {
         out.push({ type: 'lb', title: 'Flight ' + f, rows: rows.slice(i, i + ROWS), page: i / ROWS });
     }
   } else {
-    for (let i = 0; i < Math.max(1, Math.min(lb.length, ROWS * 3)); i += ROWS)
+    for (let i = 0; i < Math.max(1, Math.min(lb.length, ROWS * (CLUB ? 6 : 3))); i += ROWS)
       out.push({ type: 'lb', title: 'Leaderboard', rows: lb.slice(i, i + ROWS), page: i / ROWS });
   }
   if (s.event.startType === 'teetimes') {
     const tees = holeList();
-    const up = lb.filter(r => !r.thru && r.teeTime && tees.includes(+r.startHole || 1)).sort((a, b) => a.teeTime.localeCompare(b.teeTime));
+    const up = lb.filter(r => !r.thru && r.teeTime && (CLUB || tees.includes(+r.startHole || 1))).sort((a, b) => a.teeTime.localeCompare(b.teeTime));
     if (up.length) out.unshift({ type: 'tees', rows: up.slice(0, ROWS) });
   }
   if (s.event.skins && started.length) out.push({ type: 'skins' });
-  for (const h of holeList()) if (s.event.prizes[h]) out.push({ type: 'prize', hole: h });
+  const allH = CLUB ? Array.from({ length: 18 }, (_, i) => i + 1) : holeList();
+  for (const h of allH) if (s.event.prizes[h]) out.push({ type: 'prize', hole: h });
   const seen = new Set();
-  for (const h of holeList()) {
+  for (const h of allH) {
     const sp = sponsorFor(s, h);
     if (sp && !seen.has(sp.name)) { seen.add(sp.name); out.push({ type: 'sponsor', hole: h }); }
   }
@@ -343,10 +352,35 @@ function next() {
   show();
 }
 
+function renderClubStatic(s) {
+  document.getElementById('holeNum').textContent = '⛳';
+  document.querySelector('.bd-hole .l').textContent = 'CLUBHOUSE';
+  document.getElementById('prizeBar').style.display = 'none';
+  const p = s.event.pars.slice(0, (s.event.course && s.event.course.holes) || 18).reduce((a, b) => a + (+b || 0), 0);
+  document.getElementById('parNum').textContent = p || '';
+  document.getElementById('ydsNum').textContent = p ? 'COURSE' : '';
+  document.getElementById('evName').textContent = s.event.name;
+  const started = s.leaderboard.filter(r => r.thru > 0).length;
+  document.getElementById('evSub').textContent = (s.event.rounds > 1 ? `Round ${s.event.currentRound} of ${s.event.rounds} · ` : '') +
+    `${s.event.format} · ${s.leaderboard.length} teams · ${started} on course`;
+  const feed = s.feed.length ? s.feed : [{ text: 'Live scoring – enter scores on your phone', kind: 'info' }];
+  const t = document.getElementById('ticker');
+  const html = feed.map(f => `<span class="${esc(f.kind)}">${esc(f.text)}</span>`).join('');
+  if (t.dataset.html !== html) { t.dataset.html = html; t.innerHTML = html; }
+  const all = [...new Map(Array.from({ length: 18 }, (_, i) => [i + 1, sponsorFor(s, i + 1)]).filter(([, x]) => x).map(([h, x]) => [x.name, { h, x }])).values()];
+  const bar = document.getElementById('spons');
+  const ts = s.titleSponsor && s.titleSponsor.name ? s.titleSponsor : null;
+  bar.style.background = ts ? '#2e7d32' : all.length ? (all[0].x.color || '#2e7d32') : '#000';
+  const lgImg = x => logoFor(x.name) ? `<img class="bar-logo" src="${esc(logoFor(x.name))}" alt="">` : '';
+  bar.innerHTML = ts ? `<small>Presented by</small> ${lgImg(ts)} ${esc(ts.name)}`
+    : all.length ? `<small>Thanks to our sponsors</small> ` + all.map(({ x }) => `${lgImg(x)} ${esc(x.name)}`).join('&nbsp;&nbsp;·&nbsp;&nbsp;') : '';
+  document.title = 'Clubhouse leaderboard · ' + s.event.name;
+}
 function renderStatic(s) {
   // 9-hole course: a board on hole 3 also covers 12 unless told otherwise
   if (!HOLE2_SET && s.event.course && s.event.course.holes === 9) HOLE2 = HOLE <= 9 ? HOLE + 9 : null;
   const hs = holeList();
+  if (CLUB) return renderClubStatic(s);
   const hn = document.getElementById('holeNum');
   hn.textContent = hs.join(' · '); hn.style.fontSize = hs.length > 1 ? '6vh' : '';
   const pars = hs.map(h => s.event.pars[h - 1]);
@@ -535,6 +569,7 @@ function holeArt(h, par, yards) {
 function geoFor(c, h) { return c && c.geo ? c.geo[h - 1] || null : null; }
 const MARK = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#c9a24a" stroke-width="6"/><path d="M50 4v16M50 80v16M4 50h16M80 50h16" stroke="#c9a24a" stroke-width="6" stroke-linecap="round"/><path d="M50 70V27" stroke="#f3ead7" stroke-width="6" stroke-linecap="round"/><path d="M52 27l17 6.5L52 40z" fill="#c9a24a"/></svg>';
 function renderCard(s) {
+  if (CLUB) return;
   if (!V2) return;
   const h = HOLE, par = s.event.pars[h - 1], y = yds(s.event.course, h), si = s.event.course && s.event.course.si ? s.event.course.si[h - 1] : null;
   const sc = s.leaderboard.map(r => +(r.holes || {})[String(h)]).filter(v => v > 0);

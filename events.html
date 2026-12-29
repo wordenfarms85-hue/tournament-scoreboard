@@ -56,6 +56,7 @@
       <h2>Players</h2>
       <a href="score.html"><b>Enter scores</b> — open this on each team's phone</a>
       <a href="leaderboard.html"><b>Leaderboard</b> — standings, skins and live feed (share it with family at home too)</a>
+      <a href="board.html?view=clubhouse" onclick="this.href=eventLink('board.html?view=clubhouse')"><b>Clubhouse TV</b> — full-screen leaderboard for the clubhouse or patio</a>
     </div>
     <div class="card">
       <h2>Cart sign</h2>
@@ -78,7 +79,8 @@
     </div>
     <div class="card links noprint" id="boardsCard">
       <h2>Boards and TVs</h2>
-      <p style="color:var(--muted);margin-top:0">Open a hole's board on any TV, tablet or Pi with internet. Press F11 for full screen.</p>
+      <a id="clubLink" class="btn" href="board.html?view=clubhouse" style="display:block;text-align:center;font-size:18px;padding:14px;margin-bottom:12px"><b>Clubhouse leaderboard TV</b> — the whole field, big. Tap it for full screen.</a>
+      <p style="color:var(--muted);margin-top:0">Hole boards: open one on any TV, tablet or Pi at that tee. Tap the screen for full screen.</p>
       <div id="boards" class="holes"></div>
       <a href="all.html" style="margin-top:12px"><b>All 18 boards on one screen</b> — for testing</a>
     </div>
@@ -114,6 +116,7 @@ if (!EVENT) {
     const q = qrcode(0, 'M'); q.addData(scoreUrl); q.make();
     $('qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0 });
   } catch (e) { $('qr').textContent = 'QR code needs internet to load'; }
+  $('clubLink').href = eventLink('board.html?view=clubhouse');
   $('boards').innerHTML = Array.from({ length: 18 }, (_, i) =>
     `<a class="hole-btn" style="margin:0" href="${eventLink('board.html?hole=' + (i + 1))}">${i + 1}<small>board</small></a>`).join('');
   api.state().then(s => { $('evName').textContent = s.event.name;
