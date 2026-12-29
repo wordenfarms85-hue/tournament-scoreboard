@@ -111,7 +111,7 @@
         </div>
         <label style="margin-top:8px">Flight names <span style="color:var(--muted);font-weight:400">(optional, e.g. A = Championship)</span></label>
         <div class="row" id="flightNames"></div>
-        <p style="color:var(--muted);font-size:13px;margin:6px 0 0">Gap at the turn: when every team has 9 in, each team gets pops for how far it trails its flight's leader, spread over its back 9 on the hardest holes. Handicap pops: enter each team's handicap in the Hcp column below. Once the field is in flights, each flight is ranked on net (pops on the hardest holes by stroke index); before that it's gross.
+        <p style="color:var(--muted);font-size:13px;margin:6px 0 0">Gap at the turn: when every team has 9 in, each team gets pops for how far it trails its flight's leader, taken straight off its total. Handicap pops: enter each team's handicap in the Hcp column below. Once the field is in flights, each flight is ranked on net (pops on the hardest holes by stroke index); before that it's gross.
           Flight after 9: once every team has 9 holes in, the field splits by its gross 9-hole score and the leaderboard and boards group by flight.</p>
       </div>
       <div class="row">
@@ -190,7 +190,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291305"></script>
+<script src="common.js?v=202612291308"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
