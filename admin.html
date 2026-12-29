@@ -133,7 +133,7 @@
             <option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option>
             <option value="all">Every hole</option><option value="">No second boxes</option></select></div>
         </div>
-        <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillStartHoles()">Fill in start holes</button></div>
+        <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillStartHoles()">Fill in start holes</button><button class="ghost" onclick="autoScorers()">Auto-pair scorers</button></div>
       </div>
       <div id="teeGen" style="display:none">
         <div class="row">
@@ -143,7 +143,7 @@
           <div><label>Order</label><select id="tgOrder" onchange="fillTeeTimes()"><option value="listed">As listed below</option><option value="standings">By standings (leaders go last)</option></select></div>
         </div>
         <label><input type="checkbox" id="tgSplit" onchange="fillTeeTimes()"> Split tee: send groups off No. 1 and No. 10 at the same time</label>
-        <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillTeeTimes()">Fill in tee times</button></div>
+        <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillTeeTimes()">Fill in tee times</button><button class="ghost" onclick="autoScorers()">Auto-pair scorers</button></div>
       </div>
       </div>
       <table><thead><tr><th>Team</th><th>Players</th><th style="width:70px">Flight</th><th style="width:80px" id="startTh">Start</th><th style="width:90px">Code</th><th style="width:170px">Scored by</th><th style="width:40px"></th></tr></thead>
@@ -398,6 +398,25 @@ function placeNew(t) {
   }
   t.startHole = spot;
 }
+// Teams that start together share a box: same tee time and tee, or same shotgun hole and A/B box
+function boxKeys() {
+  if (teeMode()) return D.teams.map(t => (t.teeTime || '') + '#' + (+t.startHole || 1));
+  return startLabels(D.teams, Math.max(1, +$('sgPer').value || 1));
+}
+function autoScorers() {
+  readTeams();
+  if (D.teams.some(t => !t.id)) { $('saveMsg').textContent = 'Save event first so new teams can be paired.'; $('saveMsg').className = 'msg err'; return; }
+  const keys = boxKeys(), boxes = {};
+  D.teams.forEach((t, i) => (boxes[keys[i]] = boxes[keys[i]] || []).push(t));
+  let alone = 0;
+  Object.values(boxes).forEach(g => {
+    if (g.length < 2) { g.forEach(t => t.scorer = ''); alone += g.length; return; }
+    g.forEach((t, i) => { t.scorer = g[(i + 1) % g.length].id; }); // each team keeps the next team's card in its own box
+  });
+  drawTeams();
+  $('saveMsg').textContent = `Scorers paired inside each box${alone ? ` (${alone} team${alone > 1 ? 's start' : ' starts'} alone, so ${alone > 1 ? 'they score' : 'it scores'} itself)` : ''}. Tap Save event to keep them.`;
+  $('saveMsg').className = 'msg ok';
+}
 function fillStartHoles() {
   readTeams();
   const n = (COURSE_HOLES === 9 ? 9 : 18);
@@ -433,7 +452,7 @@ async function fillTeeTimes() {
 
 function drawTeams() {
   // Gold A/B letters only on holes that got an extra group beyond the normal teams per hole
-  const lbl = startLabels(D.teams, Math.max(1, +($('sgPer') && $('sgPer').value) || 1));
+  const lbl = startLabels(D.teams, Math.max(1, +($('sgPer') && $('sgPer').value) || 1)), box = boxKeys();
   $('teams').innerHTML = D.teams.map((t, i) => `<tr>
     <td><input data-i="${i}" data-k="name" value="${isOpenSpot(t.name) ? '' : esc(t.name)}" placeholder="Open spot"></td>
     <td><input data-i="${i}" data-k="players" value="${esc(t.players || '')}"></td>
@@ -442,7 +461,7 @@ function drawTeams() {
       <select data-i="${i}" data-k="startHole" title="Starting tee"><option value="1">#1</option><option value="10" ${+t.startHole === 10 ? 'selected' : ''}>#10</option></select></div>`
       : `<div style="display:flex;gap:4px;align-items:center"><input data-i="${i}" data-k="startHole" type="number" min="1" max="18" value="${t.startHole || 1}" onchange="readTeams();drawTeams()"><b style="color:var(--gold);min-width:28px">${/[A-F]$/.test(lbl[i]) ? lbl[i] : ''}</b></div>`}</td>
     <td><input data-i="${i}" data-k="code" value="${esc(t.code || '')}"></td>
-    <td><select data-i="${i}" data-k="scorer"><option value="">—</option>${D.teams.map(o => o.id && o.id !== t.id
+    <td><select data-i="${i}" data-k="scorer"><option value="">—</option>${D.teams.map((o, j) => o.id && o.id !== t.id && (box[j] === box[i] || o.id === t.scorer)
       ? `<option value="${esc(o.id)}" ${o.id === t.scorer ? 'selected' : ''}>${esc(o.name)}</option>` : '').join('')}</select></td>
     <td><button class="ghost" style="padding:6px 10px" onclick="readTeams();D.teams.splice(${i},1);drawTeams()">✕</button></td></tr>`).join('')
     || '<tr><td colspan="6" style="color:var(--muted)">No teams yet.</td></tr>';
