@@ -53,6 +53,17 @@
       <div class="msg" id="mullMsg"></div>
     </div>
     <div id="prizeNote" class="namebar" style="margin-top:8px;color:var(--gold)"></div>
+    <div id="prizeBox" class="card" style="display:none;margin-top:8px;border:1px solid var(--gold)">
+      <div style="font-weight:800;color:var(--gold);margin-bottom:6px" id="prizeTitle">Enter prize result</div>
+      <div class="row">
+        <div><label>Player</label><input id="pzName" placeholder="Name" autocomplete="off"></div>
+        <div class="pz-ft"><label>Feet</label><input id="pzFt" type="number" inputmode="numeric" min="0" max="300"></div>
+        <div class="pz-ft"><label>Inches</label><input id="pzIn" type="number" inputmode="numeric" min="0" max="11"></div>
+        <div class="pz-yd"><label>Yards</label><input id="pzYd" type="number" inputmode="numeric" min="1" max="450"></div>
+      </div>
+      <button class="ghost" id="pzBtn" onclick="postPrize()" style="margin-top:8px">Submit</button>
+      <div class="msg" id="pzMsg"></div>
+    </div>
     <div class="btns" style="justify-content:center;margin-top:14px">
       <button id="saveBtn" onclick="saveScore()" style="min-width:60%">Save & next hole</button>
     </div>
@@ -215,10 +226,36 @@ function drawMull() {
   $('mullBox').style.display = t && m.enabled && hole ? '' : 'none';
   const p = hole && S.event.prizes[hole];
   $('prizeNote').textContent = p ? `🏆 ${prizeName(p)}${p.prize ? ' – ' + p.prize : ''} on this hole${p.leader ? ` · leader: ${p.leader}${p.measure ? ' ' + p.measure : ''}` : ''}` : '';
+  drawPrizeBox(t, p);
   if (!t || !m.enabled || !hole) return;
   const here = ((t.mull.byHole || {})[curRound()] || {})[hole] || 0;
   $('mullHere').textContent = here;
   $('mullLeft').textContent = t.mull.bought ? `${t.mull.left} of ${t.mull.bought} left for ${t.name}` : `${t.name} hasn't bought any – $${m.price} each at the tent`;
+}
+// Hole prize entry: closest to pin / longest putt in feet+inches, longest drive in yards, hole in one as a claim
+function drawPrizeBox(t, p) {
+  const box = $('prizeBox');
+  const ok = t && p && S.event.plan !== 'free' && ['ctp', 'ld', 'putt', 'hio'].includes(p.type);
+  box.style.display = ok ? '' : 'none';
+  if (!ok) return;
+  if (box.dataset.h !== String(hole)) { box.dataset.h = String(hole); ['pzFt', 'pzIn', 'pzYd'].forEach(id => $(id).value = ''); $('pzMsg').textContent = ''; }
+  const dist = p.type === 'ctp' || p.type === 'putt';
+  box.querySelectorAll('.pz-ft').forEach(e => e.style.display = dist ? '' : 'none');
+  box.querySelectorAll('.pz-yd').forEach(e => e.style.display = p.type === 'ld' ? '' : 'none');
+  $('prizeTitle').textContent = p.type === 'hio' ? 'Made a hole in one? 🎉' : prizeName(p) + ': enter your best';
+  $('pzBtn').textContent = p.type === 'hio' ? 'We made an ace!' : 'Submit ' + (p.type === 'ld' ? 'drive' : 'distance');
+}
+async function postPrize() {
+  const t = target(), p = S.event.prizes[hole], msg = $('pzMsg');
+  if (p.type === 'hio' && !confirm('Record a hole in one on #' + hole + '?')) return;
+  try {
+    const r = await rpc('post_prize', { p_slug: EVENT, p_team: t.id, p_code: $('code').value, p_hole: hole, p_player: $('pzName').value,
+      p_feet: +$('pzFt').value || null, p_inches: +$('pzIn').value || null, p_yards: +$('pzYd').value || null });
+    msg.textContent = r.leader ? `🏆 ${r.measure} – you're the leader! It's on the boards.` : `Recorded ${r.measure}. Not the leader – keep swinging.`;
+    msg.className = 'msg ok';
+    ['pzFt', 'pzIn', 'pzYd'].forEach(id => $(id).value = '');
+    if (typeof refresh === 'function') refresh();
+  } catch (e) { msg.textContent = e.message; msg.className = 'msg err'; }
 }
 async function useMull(d) {
   const t = target(), msg = $('mullMsg');
