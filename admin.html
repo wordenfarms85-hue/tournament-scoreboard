@@ -190,7 +190,7 @@ async function signIn() {
     sessionStorage.setItem('pin', PIN);
     $('login').style.display = 'none'; $('panel').style.display = '';
     fill(r.state); refreshDisputes(); refreshExtras(true);
-    if (new URLSearchParams(location.search).get('go') === 'course') setTimeout(() => { const c = $('courseCard'); c.style.outline = '3px solid var(--gold)'; c.scrollIntoView({ behavior: 'smooth' }); }, 600);
+    if (new URLSearchParams(location.search).get('go') === 'course') { const go = () => { const c = $('courseCard'); c.style.outline = '3px solid var(--gold)'; c.scrollIntoView({ block: 'start' }); window.scrollBy(0, -60); }; setTimeout(go, 800); setTimeout(go, 2000); }
   } catch (e) { $('loginMsg').textContent = e.message; $('loginMsg').className = 'msg err'; }
 }
 
