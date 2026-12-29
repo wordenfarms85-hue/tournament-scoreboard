@@ -84,7 +84,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="league.js?v=202612231025"></script>
+<script src="league.js?v=202612291240"></script>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -118,12 +118,13 @@
     $('weekTitle').textContent = w.status === 'final' ? `Week ${w.num} results` : (w === M.current ? 'This week' : `Week ${w.num}`);
     $('weekInfo').innerHTML = `${fmtDate(w.play_date)} · ${w.nine === 'front' ? 'Front' : 'Back'} nine (par ${w.par}) · ` +
       (w.status === 'final' ? 'Final' : '<span class="live">● Live</span>');
+    const ST = leagueStarts(w, M.S), stLine = mu => ST[mu.id + ':all'] ? `<div class="status" style="color:var(--gold)">⛳ Starts on ${ST[mu.id + ':all']}</div>` : ST[mu.id + ':ab'] ? `<div class="status" style="color:var(--gold)">⛳ A &amp; B start on ${ST[mu.id + ':ab']} · C &amp; D start on ${ST[mu.id + ':cd']}</div>` : '';
     $('matchups').innerHTML = w.matchups.map(mu => {
       if (!mu.t2) return `<div class="mu"><div class="mu-head"><div class="t">${esc(mu.t1.name)}</div><div class="sc">BYE</div><div></div></div></div>`;
       const w1 = mu.done && mu.p1 > mu.p2, w2 = mu.done && mu.p2 > mu.p1;
       return `<div class="mu">
         <div class="mu-head"><div class="t ${w1 ? 'win' : ''}">${esc(mu.t1.name)}</div>
-          <div class="sc">${fmtPts(mu.p1)} – ${fmtPts(mu.p2)}</div><div class="t r ${w2 ? 'win' : ''}">${esc(mu.t2.name)}</div></div>
+          <div class="sc">${fmtPts(mu.p1)} – ${fmtPts(mu.p2)}</div><div class="t r ${w2 ? 'win' : ''}">${esc(mu.t2.name)}</div></div>${stLine(mu)}
         <table>${mu.rows.map(r => `<tr>${sideCell(r.a, '')}<td class="pt ${r.a && r.b && r.a.pts > r.b.pts ? 'w' : ''}">${r.a ? fmtPts(r.a.pts) : ''}</td>
           <td class="tier">${r.tier}</td>
           <td class="pt ${r.a && r.b && r.b.pts > r.a.pts ? 'w' : ''}">${r.b ? fmtPts(r.b.pts) : ''}</td>${sideCell(r.b, 'r')}</tr>`).join('')}</table>

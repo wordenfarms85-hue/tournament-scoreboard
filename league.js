@@ -341,3 +341,23 @@ function fmtPts(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
 function fmtHcp(n) { return (Math.round(n * 10) / 10).toFixed(1); }
 function fmtDate(d) { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString([], { month: 'short', day: 'numeric' }); }
 const FORMAT_NAMES = { match: 'Match play points', stroke: 'Net stroke play', stableford: 'Stableford points' };
+
+// Shotgun starts for league nights. Each matchup is two foursomes (A & B players, C & D players), or one group if set.
+// Holes of that week's nine fill in order; holes picked for a second tee box take an A box and a B box.
+// Returns { '<matchupId>:ab': '4A', '<matchupId>:cd': '5', '<matchupId>:all': '2' }
+function leagueStarts(w, S) {
+  const st = (S && S.start) || {};
+  if (st.type !== 'shotgun' || !w) return {};
+  const per = Math.max(1, +st.perBox || 1), pars = (S && S.pars) || [], pick = st.second || '';
+  const off = w.nine === 'back' ? 9 : 0, holes = Array.from({ length: 9 }, (_, i) => i + 1 + off);
+  const dbl = h => pick === 'all' || (pick === '5' && pars[h - 1] >= 5) || (pick === '3' && pars[h - 1] === 3) || (pick === '45' && pars[h - 1] >= 4);
+  const slots = holes.flatMap(h => Array(per * (pick && dbl(h) ? 2 : 1)).fill(h));
+  const keys = [];
+  (w.matchups || []).filter(m => m.t2 || m.team2).forEach(m => { if (st.foursomes === 1) keys.push(m.id + ':all'); else keys.push(m.id + ':ab', m.id + ':cd'); });
+  const hole = keys.map((k, i) => slots[i] || null), count = {}, seen = {}, out = {};
+  hole.forEach(h => { if (h) count[h] = (count[h] || 0) + 1; });
+  keys.forEach((k, i) => { const h = hole[i]; if (!h) { out[k] = '?'; return; } seen[h] = (seen[h] || 0) + 1;
+    out[k] = count[h] > per ? h + 'ABCD'[Math.floor((seen[h] - 1) / per)] : String(h); });
+  out._short = keys.length > slots.length;
+  return out;
+}
