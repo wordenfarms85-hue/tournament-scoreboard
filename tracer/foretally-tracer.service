@@ -1,0 +1,14 @@
+[Unit]
+Description=Foretally tee-shot tracer
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aj
+WorkingDirectory=/home/aj/tournament-scoreboard/tracer
+ExecStart=/usr/bin/python3 tracer.py live
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
