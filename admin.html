@@ -20,6 +20,9 @@
     <div class="msg" id="loginMsg"></div>
   </div>
 
+  <div id="practiceBar" class="card" style="display:none;border:2px solid var(--gold)"><b style="color:var(--gold)">Practice event.</b>
+    Set it up any way you like and use Quick test to play it out on the boards. Phones can't post real scores here, and it's deleted after 7 days.
+    Ready for the real thing? <a href="foretally.html">Get Foretally for your event</a>.</div>
   <div id="panel" style="display:none">
     <div class="card" id="planCard" style="display:none"></div>
     <div class="card">
@@ -32,6 +35,7 @@
       <p data-demo style="color:var(--muted);margin-top:0">Load a fake 10-team, 2-day event (day 1 done, day 2 started), then play it out to watch the boards update.</p>
       <div class="btns">
         <button data-demo onclick="act('demo')">Load demo event</button>
+        <button id="practiceBtn" style="display:none;background:var(--gold);color:#1c1600" onclick="startPractice()">Set up your own (practice)</button>
         <button class="ghost" data-demo onclick="act('simulate',{steps:1})">Play 1 hole</button>
         <button class="ghost" data-demo onclick="act('simulate',{steps:3})">Play 3 holes</button>
         <button class="ghost" data-demo id="autoBtn" onclick="toggleAuto()">Auto-play: off</button>
@@ -174,7 +178,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291232"></script>
+<script src="common.js?v=202612291250"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -635,6 +639,15 @@ setInterval(() => { if ($('panel').style.display !== 'none') { refreshDisputes()
 
 $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') signIn(); });
 if (PIN) signIn();
+// Demo visitors: make a private practice event to set up from scratch
+async function startPractice() {
+  try {
+    const r = await rpc('create_practice_event', { p_from: EVENT });
+    try { sessionStorage.setItem('practicePin:' + r.slug, r.pin); sessionStorage.setItem('pin', r.pin); } catch (e) {}
+    alert(`Your practice event is ready.\n\nEvent code: ${r.slug}\nAdmin PIN: ${r.pin}\n\nWrite these down if you want to come back to it.`);
+    location.href = 'admin.html?e=' + encodeURIComponent(r.slug);
+  } catch (e) { alert(e.message); }
+}
 // Real events start from scratch: no demo tools, just a Start over box at the bottom
 function realMode() {
   const c = $('testCard'); if (!c || c.dataset.real) return;
@@ -642,7 +655,10 @@ function realMode() {
   c.querySelectorAll('[data-demo]').forEach(e => e.classList.add('realHide'));
   c.parentNode.insertBefore(c, $('saveBar'));
 }
-if (EVENT) api.state().then(st => { if (!st.event.isDemo) realMode(); if (st.event.isDemo) { $('demoHint').style.display = ''; if (!$('pin').value) $('pin').value = '1234'; } }).catch(() => {});
+if (EVENT) api.state().then(st => { if (!st.event.isDemo && !st.event.practice) realMode();
+  if (st.event.practice) { $('practiceBar').style.display = ''; try { const pp = sessionStorage.getItem('practicePin:' + EVENT); if (pp && !$('pin').value) $('pin').value = pp; } catch (e) {} }
+  if (st.event.isDemo) $('practiceBtn').style.display = '';
+  if (st.event.isDemo) { $('demoHint').style.display = ''; if (!$('pin').value) $('pin').value = '1234'; } }).catch(() => {});
 </script>
 <script src="assets/hit.js" defer></script>
 <script>
