@@ -400,8 +400,8 @@ function fillStartHoles() {
   D.teams.forEach((t, k) => { t.startHole = slots[k]; });
   drawTeams();
   const cnt = {}; D.teams.forEach(t => cnt[t.startHole] = (cnt[t.startHole] || 0) + 1);
-  const b = Object.values(cnt).filter(v => v > 1).length;
-  $('saveMsg').textContent = `Start holes filled in${b ? `: ${b} hole${b > 1 ? 's have' : ' has'} more than one group (A, B…)` : ''}. Tap Save event to keep them.`; $('saveMsg').className = 'msg ok';
+  const per = Math.max(1, +$('sgPer').value || 1), b = Object.values(cnt).filter(v => v > per).length;
+  $('saveMsg').textContent = `Start holes filled in${b ? `: ${b} hole${b > 1 ? 's have' : ' has'} an A and B tee box` : ''}. Tap Save event to keep them.`; $('saveMsg').className = 'msg ok';
 }
 async function fillTeeTimes() {
   readTeams();
