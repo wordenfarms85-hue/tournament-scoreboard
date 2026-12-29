@@ -127,10 +127,10 @@
         <option value="shotgun">Shotgun (everyone at once)</option><option value="teetimes">Tee times</option></select></div></div>
       <div id="shotGen" style="display:none">
         <div class="row">
-          <div><label>Teams per hole</label><input id="sgPer" type="number" min="1" max="6" value="1" onchange="readTeams();drawTeams()"></div>
-          <div><label>Plus one more group on</label><select id="sgDouble">
+          <div><label>Teams per tee box</label><input id="sgPer" type="number" min="1" max="6" value="1" onchange="readTeams();drawTeams()"></div>
+          <div><label>Second tee box (A and B) on</label><select id="sgDouble">
             <option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option>
-            <option value="all">Every hole</option><option value="">No extra groups</option></select></div>
+            <option value="all">Every hole</option><option value="">No second boxes</option></select></div>
         </div>
         <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillStartHoles()">Fill in start holes</button></div>
       </div>
@@ -173,7 +173,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612282130"></script>
-<script src="common.js?v=202612291140"></script>
+<script src="common.js?v=202612291158"></script>
 <script>
 let PIN = sessionStorage.getItem('pin') || '', D = null, auto = null;
 const $ = id => document.getElementById(id);
@@ -367,9 +367,9 @@ function shotgunSlots() {
   const holes = Array.from({ length: n }, (_, i) => i + 1);
   const dbl = h => pick === 'all' || (pick === '5' && pars[h - 1] >= 5) || (pick === '3' && pars[h - 1] === 3) || (pick === '45' && pars[h - 1] >= 4);
   const per = Math.max(1, Math.min(6, +$('sgPer').value || 1));
-  // 2+ per hole fills each hole's groups together (1A, 1B, 2A, 2B...); extra groups go on after
+  // Every hole gets one box of teams; doubled holes get a second box (B) of the same size after
   const slots = holes.flatMap(h => Array(per).fill(h));
-  return slots.concat(pick ? holes.filter(dbl) : []);
+  return slots.concat(pick ? holes.filter(dbl).flatMap(h => Array(per).fill(h)) : []);
 }
 function placeNew(t) {
   if (teeMode()) {
@@ -425,9 +425,7 @@ async function fillTeeTimes() {
 
 function drawTeams() {
   // Gold A/B letters only on holes that got an extra group beyond the normal teams per hole
-  const lbl = startLabels(D.teams), base = Math.max(1, +($('sgPer') && $('sgPer').value) || 1), onHole = {};
-  D.teams.forEach(t => { const h = +t.startHole || 1; onHole[h] = (onHole[h] || 0) + 1; });
-  D.teams.forEach((t, i) => { if (onHole[+t.startHole || 1] <= base) lbl[i] = String(+t.startHole || 1); });
+  const lbl = startLabels(D.teams, Math.max(1, +($('sgPer') && $('sgPer').value) || 1));
   $('teams').innerHTML = D.teams.map((t, i) => `<tr>
     <td><input data-i="${i}" data-k="name" value="${isOpenSpot(t.name) ? '' : esc(t.name)}" placeholder="Open spot"></td>
     <td><input data-i="${i}" data-k="players" value="${esc(t.players || '')}"></td>

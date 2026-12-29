@@ -185,10 +185,17 @@ function compute(ev, teams, entries, feed, mulls = []) {
   };
 }
 // A/B letters for groups sharing a starting hole (shotgun)
-function startLabels(teams) {
+// A hole that's doubled up has two tee boxes, A and B, each holding the normal number of teams.
+// perBox: teams per box; if not given, the most common number of teams on a hole.
+function startLabels(teams, perBox) {
   const seen = {}, count = {};
   teams.forEach(t => { const h = +t.startHole || 1; count[h] = (count[h] || 0) + 1; });
-  return teams.map(t => { const h = +t.startHole || 1; seen[h] = (seen[h] || 0) + 1; return count[h] > 1 ? h + 'ABCDEF'[seen[h] - 1] : String(h); });
+  if (!perBox) {
+    const freq = {}; Object.values(count).forEach(n => freq[n] = (freq[n] || 0) + 1);
+    perBox = +Object.entries(freq).sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || 1;
+  }
+  return teams.map(t => { const h = +t.startHole || 1; seen[h] = (seen[h] || 0) + 1;
+    return count[h] > perBox ? h + 'ABCDEF'[Math.floor((seen[h] - 1) / perBox)] : String(h); });
 }
 function isOpenSpot(name) { return /^Open spot \d+$/.test(name || ''); }
 function hashOf(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
