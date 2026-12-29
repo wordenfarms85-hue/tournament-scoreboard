@@ -121,7 +121,11 @@
 
     <div class="card">
       <h2>Teams <small id="startNote" style="text-transform:none;letter-spacing:0"></small></h2>
-      <div id="shotGen" style="display:none;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
+      <div id="startSetup" style="border:2px solid var(--gold);border-radius:12px;padding:12px;margin-bottom:12px">
+      <div style="font-weight:800;color:var(--gold);margin-bottom:6px">Start setup</div>
+      <div class="row" style="margin-bottom:8px"><div><label>How teams start</label><select id="evStart2" onchange="$('evStart').value=this.value;$('evStart').onchange()">
+        <option value="shotgun">Shotgun (everyone at once)</option><option value="teetimes">Tee times</option></select></div></div>
+      <div id="shotGen" style="display:none">
         <div class="row">
           <div><label>Double up (A and B groups) on</label><select id="sgDouble">
             <option value="5">Par 5s</option><option value="3">Par 3s</option><option value="45">Par 4s and 5s</option>
@@ -129,7 +133,7 @@
         </div>
         <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillStartHoles()">Fill in start holes</button></div>
       </div>
-      <div id="teeGen" style="display:none;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px">
+      <div id="teeGen" style="display:none">
         <div class="row">
           <div><label>First tee time</label><input id="tgFirst" type="time" value="08:00"></div>
           <div><label>Minutes between groups</label><input id="tgGap" type="number" min="4" max="30" value="10"></div>
@@ -138,6 +142,7 @@
         </div>
         <label><input type="checkbox" id="tgSplit"> Split tee: send groups off No. 1 and No. 10 at the same time</label>
         <div class="btns" style="margin-top:8px"><button class="ghost" onclick="fillTeeTimes()">Fill in tee times</button></div>
+      </div>
       </div>
       <table><thead><tr><th>Team</th><th>Players</th><th style="width:70px">Flight</th><th style="width:80px" id="startTh">Start</th><th style="width:90px">Code</th><th style="width:170px">Scored by</th><th style="width:40px"></th></tr></thead>
       <tbody id="teams"></tbody></table>
@@ -349,6 +354,7 @@ function setStartUI() {
   const tee = teeMode();
   $('teeGen').style.display = tee ? '' : 'none';
   $('shotGen').style.display = tee ? 'none' : '';
+  if ($('evStart2')) $('evStart2').value = $('evStart').value;
   $('startTh').textContent = tee ? 'Tee time' : 'Start hole';
   $('startTh').style.width = tee ? '170px' : '80px';
   $('startNote').textContent = tee ? '(tee time and starting tee for each group)' : '(start hole = shotgun start)';
@@ -591,7 +597,7 @@ if (EVENT) api.state().then(st => { if (st.event.isDemo) { $('demoHint').style.d
       if (h.closest('.card').style.display === 'none') return;
       const id = h.id || (h.id = 'sec' + i);
       const a = document.createElement('a'); a.href = '#' + id;
-      a.textContent = h.textContent.replace(/\(.*\)/, '').trim() === 'Event' ? 'Event (shotgun / tee times)' : h.textContent.replace(/\(.*\)/, '').trim();
+      const nm = h.textContent.replace(/\(.*\)/, '').trim(); a.textContent = nm === 'Event' ? 'Event' : nm === 'Teams' ? 'Teams & tee times' : nm;
       a.style.cssText = 'flex:none;padding:6px 12px;border-radius:99px;border:1px solid rgba(201,162,74,.45);color:var(--gold,#c9a24a);text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap';
       a.onclick = e => { e.preventDefault(); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
       nav.appendChild(a);
