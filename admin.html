@@ -85,6 +85,8 @@
       <h2>Announcement</h2>
       <div class="row"><input id="ann" placeholder="e.g. Lunch at the clubhouse after the round">
       <button onclick="announce()" style="max-width:160px">Send to boards</button></div>
+      <h3 style="margin:14px 0 6px;font-size:15px">On the boards now</h3>
+      <div id="annList" style="color:var(--muted)">Nothing sent yet.</div>
     </div>
 
     <div class="card">
@@ -204,10 +206,24 @@ function toggleAuto() {
 async function announce() {
   const text = $('ann').value.trim(); if (!text) return;
   await act('announce', { text }); $('ann').value = '';
+  loadAnn();
+}
+// Announcements on the boards: list them, clear one or all
+async function loadAnn(del, all) {
+  try {
+    const list = await rpc('event_announcements', { p_slug: EVENT, p_pin: PIN, p_delete: del || null, p_clear_all: !!all });
+    const el = $('annList');
+    if (!list || !list.length) { el.textContent = 'Nothing on the boards.'; return; }
+    el.innerHTML = list.map(a => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.08)">
+      <div style="flex:1;color:var(--text)">${esc(a.text)}<div style="font-size:12px;color:var(--muted)">${new Date(a.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${a.round > 1 ? ' · round ' + a.round : ''}</div></div>
+      <button class="ghost" style="max-width:90px" onclick="loadAnn(${+a.id})">Clear</button></div>`).join('') +
+      (list.length > 1 ? `<button class="ghost" style="margin-top:10px;max-width:220px" onclick="if(confirm('Clear all ${list.length} announcements from the boards?'))loadAnn(null,true)">Clear all</button>` : '');
+  } catch (e) { $('annList').textContent = e.message; }
 }
 
 let picker = null;
 function fill(state) {
+  loadAnn();
   const ref = state.event.course || {};
   if (!picker) picker = mountCoursePicker($('coursePicker'), { kind: 'event', slug: EVENT, pin: () => PIN, current: ref,
     onPick: async (course, tee) => {
