@@ -63,7 +63,13 @@
   body.v2.wide .bd-card { display: none; }
   body.v2 .bd-title { font-family: 'Playfair Display', Georgia, serif; letter-spacing: .06em; }
   body.v2 .lb td { border-bottom: 1px solid rgba(201,162,74,.12); }
-  body.v2 .lb tr.lead td { background: linear-gradient(90deg, rgba(201,162,74,.26), rgba(201,162,74,.04) 70%, transparent); }
+  body.v2 .lb tr.lead { background: linear-gradient(90deg, rgba(201,162,74,.28), rgba(201,162,74,.05) 75%, transparent); }
+  body.v2 .bd-par { display: none; }
+  body.v2 .lb tr.grp td { font-size: 2.2vh; color: var(--gold); font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+    padding-top: 1.4vh; border-bottom: 1px solid rgba(201,162,74,.35); }
+  body.v2 .lb td { font-size: 3.7vh; padding: .3vh .8vw; }
+  body.v2 .lb td.par { font-size: 4.3vh; } body.v2 .lb td.thru { font-size: 2.8vh; }
+  body.v2 .lb tr.grp td { padding-top: .9vh; }
   body.v2 .lb tr.lead td.pos { box-shadow: inset .7vh 0 0 var(--gold); color: var(--gold); }
   body.v2 .lb td.pos { padding-left: 1.4vw; }
   .mv { font-size: 2.1vh; font-weight: 800; margin-left: .8vw; vertical-align: middle; }
@@ -188,7 +194,20 @@ function buildScreens(s) {
   const lb = s.leaderboard;
   const started = lb.filter(r => r.thru > 0);
   const flights = [...new Set(lb.map(r => r.flight).filter(Boolean))].sort();
-  if (flights.length > 1) {
+  if (V2 && flights.length > 1) {
+    const MAX = ROWS + 2;
+    let page = [];
+    const flush = () => { if (page.length) out.push({ type: 'lb', title: 'Leaderboard', groups: page, rows: page.flatMap(g => g.rows), page: 0 }); page = []; };
+    for (const f of flights) {
+      const rows = rank(lb.filter(r => r.flight === f));
+      for (let i = 0; i < Math.min(rows.length, MAX * 2); i += MAX) {
+        const part = rows.slice(i, i + MAX);
+        if (page.reduce((a, g) => a + g.rows.length + 1, 0) + part.length + 1 > MAX + 2) flush();
+        page.push({ title: 'Flight ' + f + (i ? ' (cont.)' : ''), rows: part });
+      }
+    }
+    flush();
+  } else if (flights.length > 1) {
     for (const f of flights) {
       const rows = rank(lb.filter(r => r.flight === f));
       for (let i = 0; i < Math.min(rows.length, ROWS * 2); i += ROWS)
@@ -216,14 +235,17 @@ function buildScreens(s) {
 function renderLB(sc) {
   if (!sc.rows.length) return '<div class="empty">Waiting for teams…</div>';
   const start = sc.page * ROWS;
-  return `<div class="bd-title"><span>${esc(sc.title)}${S.event.rounds > 1 ? ' · total' : ''}${sc.page ? ' (cont.)' : ''}</span>${dots()}</div>
-  <table class="lb">${sc.rows.map((r, i) => `
+  const rowHtml = r => `
     <tr class="${r.pos === 1 ? 'lead' : ''}${V2 && moveFor(r) && moveFor(r).fresh ? ' moved' : ''}">
       <td class="pos">${esc(r.posLabel)}</td>
       <td class="name">${esc(r.name)}${V2 ? moveTag(r) : ''}</td>
       <td class="par ${parClass(r.toPar, r.totalHoles)}">${toPar(r.toPar, r.totalHoles)}</td>
       <td class="thru">${r.thru === 18 ? 'F' : r.thru ? 'thru ' + r.thru : S.event.startType === 'teetimes' && r.teeTime ? fmtTee(r.teeTime) : r.totalHoles ? 'R' + S.event.currentRound + ' –' : '–'}</td>
-    </tr>`).join('')}</table>`;
+    </tr>`;
+  const body = sc.groups ? sc.groups.map(g => `<tr class="grp"><td colspan="4">${esc(g.title)}</td></tr>` + g.rows.map(rowHtml).join('')).join('')
+    : sc.rows.map(rowHtml).join('');
+  return `<div class="bd-title"><span>${esc(sc.title)}${S.event.rounds > 1 ? ' · total' : ''}${sc.page ? ' (cont.)' : ''}</span>${dots()}</div>
+  <table class="lb">${body}</table>`;
 }
 
 function renderTees(sc) {
@@ -330,22 +352,32 @@ function moveTag(r) { const m = moveFor(r); return m ? `<span class="mv ${m.d > 
 
 function holeArt(h, par, yards) {
   // Stylised hole drawing (not to scale): tee at the bottom, green at the top, dogleg picked from the hole number.
-  const dir = [0, 1, -1][h % 3], len = par >= 5 ? 1 : par === 4 ? .82 : .5;
-  const ty = 285, gy = 285 - 250 * len, gx = 100 + dir * (par >= 4 ? 34 : 10);
-  const mx = 100 + dir * -22, my = (ty + gy) / 2;
-  const fw = par === 3 ? '' : `<path d="M100 ${ty - 22} Q ${mx} ${my} ${gx} ${gy + 26}" fill="none" stroke="#5f9a4c" stroke-width="40" stroke-linecap="round"/>
-    <path d="M100 ${ty - 22} Q ${mx} ${my} ${gx} ${gy + 26}" fill="none" stroke="#6fae58" stroke-width="40" stroke-linecap="round" stroke-dasharray="10 14" opacity=".35"/>`;
-  const b1 = `<ellipse cx="${gx - 28}" cy="${gy + 8}" rx="12" ry="7" fill="#e6d3a1"/>`;
-  const b2 = par >= 4 ? `<ellipse cx="${mx + dir * 30 + 22}" cy="${my + 10}" rx="13" ry="7" fill="#e6d3a1" transform="rotate(${dir * 20} ${mx} ${my})"/>` : `<ellipse cx="${gx + 26}" cy="${gy + 16}" rx="9" ry="6" fill="#e6d3a1"/>`;
-  return `<svg viewBox="0 0 200 300" role="img" aria-label="Hole ${h} layout">
-    <rect x="14" y="8" width="172" height="286" rx="26" fill="#2c4a2a"/>
-    <rect x="14" y="8" width="172" height="286" rx="26" fill="none" stroke="rgba(201,162,74,.35)" stroke-width="1.5"/>
-    ${fw}${b2}
-    <ellipse cx="${gx}" cy="${gy}" rx="26" ry="20" fill="#7cc061"/>${b1}
-    <line x1="${gx}" y1="${gy}" x2="${gx}" y2="${gy - 32}" stroke="#f3ead7" stroke-width="2.4"/>
-    <path d="M${gx} ${gy - 32} l16 6 -16 6z" fill="#c9a24a"/>
-    <rect x="88" y="${ty - 10}" width="24" height="12" rx="3" fill="#7cc061" stroke="#f3ead7" stroke-width="1"/>
-    ${yards ? `<text x="100" y="${ty + 2}" dy="-18" text-anchor="middle" fill="#f3ead7" font-size="11" font-family="Arial" font-weight="700" opacity=".85">${esc(String(yards))}</text>` : ''}
+  const dir = [0, 1, -1][h % 3], len = par >= 5 ? 1 : par === 4 ? .85 : .55;
+  const ty = 272, gy = 272 - 226 * len, gx = 130 + dir * (par >= 4 ? 44 : 14);
+  const mx = 130 + dir * -30, my = (ty + gy) / 2 + 10;
+  const fwPath = `M130 ${ty - 24} Q ${mx} ${my} ${gx} ${gy + 28}`;
+  const fw = par === 3 ? '' : `<path d="${fwPath}" fill="none" stroke="#4f8a40" stroke-width="56" stroke-linecap="round"/>
+    <path d="${fwPath}" fill="none" stroke="#5e9c4c" stroke-width="56" stroke-linecap="butt" stroke-dasharray="14 14"/>`;
+  let trees = '';
+  let seed = h * 9301 + 49297;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 ? 1 : -1, yy = 20 + rnd() * 250, xx = 130 + side * (78 + rnd() * 34) + (dir * (yy < my ? 20 : -10));
+    const r = 7 + rnd() * 6;
+    trees += `<circle cx="${xx.toFixed(0)}" cy="${yy.toFixed(0)}" r="${r.toFixed(1)}" fill="#1f3a22"/><circle cx="${(xx - 2).toFixed(0)}" cy="${(yy - 2).toFixed(0)}" r="${(r * .6).toFixed(1)}" fill="#2a4c2c"/>`;
+  }
+  const b1 = `<ellipse cx="${gx - 32}" cy="${gy + 12}" rx="13" ry="8" fill="#e6d3a1"/>`;
+  const b2 = par >= 4 ? `<ellipse cx="${(mx + gx) / 2 + dir * -36 + 20}" cy="${(my + gy) / 2 + 30}" rx="14" ry="8" fill="#e6d3a1"/>`
+    : `<ellipse cx="${gx + 30}" cy="${gy + 20}" rx="10" ry="7" fill="#e6d3a1"/>`;
+  return `<svg viewBox="0 0 260 300" role="img" aria-label="Hole ${h} layout">
+    <defs><radialGradient id="grn${h}"><stop offset="0" stop-color="#9ad97a"/><stop offset="1" stop-color="#6db552"/></radialGradient></defs>
+    <rect x="6" y="6" width="248" height="288" rx="22" fill="#2f5230"/>
+    ${trees}${fw}${b2}
+    <ellipse cx="${gx}" cy="${gy}" rx="30" ry="23" fill="url(#grn${h})"/>${b1}
+    <line x1="${gx}" y1="${gy}" x2="${gx}" y2="${gy - 34}" stroke="#f3ead7" stroke-width="2.6"/>
+    <path d="M${gx} ${gy - 34} l18 6.5 -18 6.5z" fill="#c9a24a"/>
+    <rect x="116" y="${ty - 8}" width="28" height="14" rx="3" fill="#7cc061" stroke="#f3ead7" stroke-width="1.2"/>
+    <rect x="6" y="6" width="248" height="288" rx="22" fill="none" stroke="rgba(201,162,74,.4)" stroke-width="1.5"/>
   </svg>`;
 }
 const MARK = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="none" stroke="#c9a24a" stroke-width="6"/><path d="M50 4v16M50 80v16M4 50h16M80 50h16" stroke="#c9a24a" stroke-width="6" stroke-linecap="round"/><path d="M50 70V27" stroke="#f3ead7" stroke-width="6" stroke-linecap="round"/><path d="M52 27l17 6.5L52 40z" fill="#c9a24a"/></svg>';
@@ -359,7 +391,7 @@ function renderCard(s) {
     const bird = sc.filter(v => v < par).length, pars = sc.filter(v => v === par).length;
     today = `Today: avg <b>${avg.toFixed(1)}</b> · <b>${bird}</b> under par · <b>${pars}</b> pars`;
   }
-  const html = `<div class="hc-head"><div><div class="l">HOLE</div><div class="n">${holeList().join('<span style="font-size:.5em"> &amp; </span>')}</div></div></div>
+  const html = `<div class="hc-head"><div class="l">THE HOLE</div><div class="l" style="color:var(--muted);letter-spacing:.12em">${esc(s.event.course && s.event.course.name || '')}</div></div>
     <div class="hc-stats"><div><b>${esc(String(par))}</b><span>PAR</span></div><div><b>${y ? esc(String(parseInt(y))) : '–'}</b><span>YARDS</span></div><div><b>${si || '–'}</b><span>HCP</span></div></div>
     <div class="hc-art">${holeArt(h, par, y)}</div>
     <div class="hc-today">${today}</div>
