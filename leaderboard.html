@@ -29,12 +29,13 @@
   </div>
   <div class="card" id="prizeCard" style="display:none"><h2>Hole prizes</h2><div id="prizes"></div></div>
   <div class="card"><h2 id="skinsTitle">Skins</h2><div id="skins" style="color:var(--muted)">Loading…</div></div>
+  <div class="card" id="shotCard" style="display:none"><h2>Tee shot replays</h2><div id="shots"></div></div>
   <div class="card"><h2>Live feed</h2><div id="feed" style="color:var(--muted)">Loading…</div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
-<script src="common.js?v=202612281545"></script>
+<script src="common.js?v=202612282000"></script>
 <script>
 let S, open = new Set();
 const fsel = document.getElementById('flight');
@@ -71,6 +72,11 @@ function render() {
   document.getElementById('skins').innerHTML = !S.event.skins ? 'Skins are off for this event.' :
     won.length ? won.map(x => `Hole ${x.hole}: <b>${esc(x.team)}</b> (${x.score})${x.skins > 1 ? ' · ' + x.skins + ' skins' : ''}${x.value ? ' · $' + x.value : ''}`).join('<br>')
     : 'No skins decided yet. A hole is decided once every team has posted it.';
+  const sh = S.shots || [];
+  document.getElementById('shotCard').style.display = sh.length ? '' : 'none';
+  document.getElementById('shots').innerHTML = sh.slice(0, 6).map(x => `<div style="padding:6px 0;border-bottom:1px solid var(--line)">
+    <a href="${esc(x.url)}" target="_blank" rel="noopener" style="color:var(--gold);font-weight:700">&#9654; Hole ${esc(x.hole)} tee shot</a>
+    <small style="color:var(--muted)">${new Date(x.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`).join('');
   document.getElementById('feed').innerHTML = S.feed.map(f =>
     `<div style="padding:4px 0">${esc(f.text)} <small style="color:var(--muted)">${new Date(f.t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div>`).join('') || 'Nothing yet.';
 }

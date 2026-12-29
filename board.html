@@ -38,6 +38,13 @@
   .bar-logo { height: 5vh; max-width: 18vw; object-fit: contain; background: #fff; border-radius: .6vh; padding: .3vh .5vw; vertical-align: middle; margin: 0 .6vw; }
   .tip { position: fixed; right: 1vw; top: 18vh; background: rgba(0,0,0,.7); color: #fff; padding: .8vh 1.2vw;
     border-radius: 1vh; font-size: 1.8vh; z-index: 40; }
+  .replay { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; }
+  .replay .hd { display: flex; align-items: center; gap: 2vw; padding: 1.4vh 2vw; background: #13201a; color: var(--gold);
+    font-weight: 900; font-size: 4vh; letter-spacing: .08em; text-transform: uppercase; }
+  .replay .hd small { color: #f3ead7; font-size: 2.6vh; letter-spacing: 0; text-transform: none; font-weight: 600; margin-left: auto; }
+  .replay video { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; }
+  .replay .sp { padding: 1.4vh 2vw; font-size: 3.4vh; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 1vw; }
+  .replay .sp small { font-weight: 600; opacity: .85; }
 </style>
 </head>
 <body class="board">
@@ -55,7 +62,7 @@
 <script src="config.js?v=202612231025"></script>
 <script src="brand.js?v=202612231025"></script>
 <script src="courses.js?v=202612231025"></script>
-<script src="common.js?v=202612281545"></script>
+<script src="common.js?v=202612282000"></script>
 <script>
 // Usage: board.html?hole=7   (rotate = seconds per screen, rows = rows per page)
 const savedHole = (() => { try { return localStorage.getItem('boardHole'); } catch (e) { return null; } })();
@@ -257,6 +264,50 @@ function renderStatic(s) {
     : sps.map(({ h, x }) => `<small>#${h}</small> ${lgImg(x)} ${esc(x.name)}`).join('&nbsp;&nbsp;·&nbsp;&nbsp;');
 }
 
+// ---------- tee-shot replays from the tracer camera ----------
+// A new clip for this board's hole interrupts the rotation and plays full screen, then the board carries on.
+const REPLAY_KEY = 'boardShots:' + (typeof EVENT !== 'undefined' ? EVENT : '');
+let seenShots = null, replayQ = [], replaying = false;
+function loadSeen() { try { return new Set(JSON.parse(localStorage.getItem(REPLAY_KEY) || '[]')); } catch (e) { return new Set(); } }
+function saveSeen() { try { localStorage.setItem(REPLAY_KEY, JSON.stringify([...seenShots].slice(-50))); } catch (e) {} }
+function checkReplays(s) {
+  const mine = (s.shots || []).filter(x => holeList().includes(+x.hole));
+  if (seenShots === null) {
+    seenShots = loadSeen();
+    if (qs('replay', null) === 'last' && mine[0]) seenShots.delete(mine[0].id);
+    else if (!seenShots.size) mine.forEach(x => seenShots.add(x.id));   // first start: don't replay old clips
+  }
+  const fresh = mine.filter(x => !seenShots.has(x.id) && (qs('replay', null) === 'last' || Date.now() - new Date(x.created_at) < 10 * 60 * 1000));
+  fresh.reverse().forEach(x => { seenShots.add(x.id); replayQ.push(x); });
+  if (fresh.length) saveSeen();
+  playNext();
+}
+function playNext() {
+  if (replaying || !replayQ.length || !S) return;
+  const x = replayQ.shift();
+  replaying = true;
+  const sp = sponsorFor(S, +x.hole), lg = sp ? logoFor(sp.name) : '';
+  const d = document.createElement('div'); d.className = 'replay';
+  d.innerHTML = `<div class="hd">Tee shot replay · Hole ${esc(x.hole)}<small>Foretally live</small></div>
+    <video muted playsinline autoplay preload="auto" src="${esc(x.url)}"></video>
+    ${sp ? `<div class="sp" style="background:${esc(sp.color || '#2e7d32')}"><small>Replay brought to you by</small>
+      ${lg ? `<img class="bar-logo" src="${esc(lg)}" alt="">` : ''} ${esc(sp.name)}</div>` : ''}`;
+  document.body.appendChild(d);
+  if (timer) { clearInterval(timer); timer = null; }
+  const v = d.querySelector('video');
+  let plays = 0;
+  const done = () => {
+    if (!d.isConnected) return;
+    d.remove(); replaying = false;
+    if (!timer) timer = setInterval(next, ROTATE);
+    setTimeout(playNext, 1500);
+  };
+  v.onended = () => { if (++plays < 2) { v.currentTime = 0; v.play().catch(done); } else done(); };   // play it twice
+  v.onerror = done;
+  setTimeout(done, 30000);
+  v.play().catch(() => {});
+}
+
 poll(s => {
   if (s.event.plan !== 'pro') {
     if (!document.querySelector('.freeboard')) {
@@ -275,13 +326,14 @@ poll(s => {
   }
   S = s;
   renderStatic(s);
+  checkReplays(s);
   const prevType = screens[idx] && screens[idx].type;
   screens = buildScreens(s);
   // stay on the same kind of screen when data refreshes
   const same = screens.findIndex(x => x.type === prevType);
   idx = same >= 0 ? Math.min(idx, screens.length - 1) : 0;
   show();
-  if (!timer) timer = setInterval(next, ROTATE);
+  if (!timer && !replaying) timer = setInterval(next, ROTATE);
 }, 2000);
 </script>
 </body>

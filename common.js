@@ -189,11 +189,11 @@ const api = {
     if (!EVENT) throw new Error('No event picked');
     // One request for the event and everything under it (saves a round trip on slow cell signal).
     // Falls back to the old two-step fetch if the combined request fails for any reason other than the network.
-    let ev, teams, entries, feed, mulls, evs;
+    let ev, teams, entries, feed, mulls, evs, shots = [];
     try {
       evs = await rest('events?slug=eq.' + encodeURIComponent(EVENT) +
-        '&select=*,teams(*),entries(team_id,round,hole,role,strokes),feed(t,text,kind),mulligan_uses(team_id,round,hole,used)' +
-        '&feed.order=id.desc&feed.limit=15');
+        '&select=*,teams(*),entries(team_id,round,hole,role,strokes),feed(t,text,kind),mulligan_uses(team_id,round,hole,used),shots(id,hole,url,meta,created_at)' +
+        '&feed.order=id.desc&feed.limit=15&shots.order=id.desc&shots.limit=12');
     } catch (e) {
       if (e instanceof TypeError) throw e;
       evs = null;
@@ -203,7 +203,8 @@ const api = {
       ev = evs[0];
       ({ teams, entries, feed } = ev);
       mulls = ev.mulligan_uses || [];
-      delete ev.teams; delete ev.entries; delete ev.feed; delete ev.mulligan_uses;
+      shots = ev.shots || [];
+      delete ev.teams; delete ev.entries; delete ev.feed; delete ev.mulligan_uses; delete ev.shots;
       EVENT_ID = ev.id;
     } else {
       evs = await rest('events?slug=eq.' + encodeURIComponent(EVENT) + '&select=*');
@@ -215,10 +216,12 @@ const api = {
         rest('feed?event_id=eq.' + ev.id + '&select=t,text,kind&order=id.desc&limit=15'),
         rest('mulligan_uses?event_id=eq.' + ev.id + '&select=team_id,round,hole,used').catch(() => []),
       ]);
+      shots = await rest('shots?event_id=eq.' + ev.id + '&select=id,hole,url,meta,created_at&order=id.desc&limit=12').catch(() => []);
     }
     const s = compute(ev, teams, entries, feed, mulls);
     s.event.course = typeof courseInfo === 'function' ? await courseInfo(ev.course) : null;
-    s.version = hashOf(JSON.stringify([ev, teams, entries, feed, mulls, queue()]));
+    s.shots = shots;
+    s.version = hashOf(JSON.stringify([ev, teams, entries, feed, mulls, shots, queue()]));
     return s;
   },
 
@@ -291,6 +294,7 @@ function poll(onState, ms = 2000, onError) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'feed', filter: f }, soon)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'mulligan_uses', filter: f }, soon)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'teams', filter: f }, soon)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'shots', filter: f }, soon)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: 'id=eq.' + EVENT_ID }, soon)
         .subscribe();
     }
