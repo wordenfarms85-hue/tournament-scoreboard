@@ -160,11 +160,23 @@
   {
     "id": "swagmarker",
     "section": "swag",
-    "name": "Mulligan Crest Ball Marker",
+    "name": "Mulligan Crest Ball Marker (3D printed)",
     "description": "Engraved ball marker with the Mulligan Outfitters crest.",
     "price": 10,
     "status": "available",
     "image": "/assets/mo-crest.svg",
+    "option_label": "",
+    "options": [],
+    "etsy": ""
+  },
+  {
+    "id": "metalmarker",
+    "section": "swag",
+    "name": "Mulligan Crest Metal Ball Marker",
+    "description": "1-inch metal coin marker, laser engraved with the Mulligan Outfitters crest. Made in Burlington, Colorado.",
+    "price": 12,
+    "status": "available",
+    "image": "/assets/metal-crest-marker.jpg",
     "option_label": "",
     "options": [],
     "etsy": ""
