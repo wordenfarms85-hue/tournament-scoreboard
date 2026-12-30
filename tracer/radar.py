@@ -143,18 +143,28 @@ LAST = {"shot": None, "count": 0, "recent": []}
 
 def record(shot, cfg):
     shot = dict(shot, time=datetime.now().isoformat(timespec="seconds"), epoch=time.time())
+    # radar alone can't see launch angle: estimate distance with a typical launch for the club (from smash).
+    # If the tracer camera sees the shot, it replaces this with the real launch angle a few seconds later.
+    try:
+        import flight
+        sm = shot.get("smash"); la = 12 if (sm or 1.45) >= 1.43 else 13.5 if sm >= 1.37 else 17 if sm >= 1.28 else 26
+        f = flight.fly(shot["ball_mph"], la, alt_ft=cfg.get("alt_ft", 4170), smash=sm)
+        if f: shot.update(carry_yd=f["carry_yd"], total_yd=f["total_yd"], carry_src="radar estimate")
+    except Exception:
+        pass
     LAST["shot"] = shot; LAST["count"] += 1
-    LAST["recent"] = ([{k: shot[k] for k in ("time", "ball_mph", "club_mph", "smash")}] + LAST["recent"])[:12]
+    LAST["recent"] = ([{k: shot.get(k) for k in ("time", "ball_mph", "club_mph", "smash", "carry_yd", "total_yd", "carry_src", "epoch")}] + LAST["recent"])[:12]
     path = os.path.join(HERE, "radar_shots.csv")
     new = not os.path.exists(path)
     with open(path, "a", newline="") as f:
         w = csv.writer(f)
-        if new: w.writerow(["time", "ball_mph", "club_mph", "smash", "snr_db"])
-        w.writerow([shot["time"], shot["ball_mph"], shot["club_mph"] or "", shot["smash"] or "", shot["snr_db"]])
+        if new: w.writerow(["time", "ball_mph", "club_mph", "smash", "carry_yd_est", "snr_db"])
+        w.writerow([shot["time"], shot["ball_mph"], shot["club_mph"] or "", shot["smash"] or "", shot.get("carry_yd") or "", shot["snr_db"]])
     with open(os.path.join(HERE, "last_radar_shot.json"), "w") as f:
         json.dump(shot, f)
     club = f"  club {shot['club_mph']} mph  smash {shot['smash']}" if shot["club_mph"] else ""
-    print(f"[{shot['time'][11:]}] ball {shot['ball_mph']} mph{club}", flush=True)
+    carry = f"  ~{shot['carry_yd']} yd carry" if shot.get("carry_yd") else ""
+    print(f"[{shot['time'][11:]}] ball {shot['ball_mph']} mph{club}{carry}", flush=True)
 
 
 PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Foretally radar</title>
@@ -168,18 +178,27 @@ th{opacity:.6;font-weight:500;padding:6px 0;border-bottom:1px solid rgba(255,255
 <div class=top><span><b>FORETALLY</b> RADAR</span><span class=live id=st>● listening</span></div>
 <div style="margin-top:4vh" class=l>BALL SPEED</div><div class=n id=b>–</div><div class=l>mph</div>
 <div class=row><div><div class=s id=c>–</div><div class=l>club mph</div></div><div><div class=s id=m>–</div><div class=l>smash</div></div></div>
+<div class=row style="margin-top:2.5vh"><div><div class=s id=cy>–</div><div class=l>carry yd <span id=src style="opacity:.6"></span></div></div><div><div class=s id=tt>–</div><div class=l>total yd</div></div></div>
 <div class=avg><div>Avg ball<b id=ab>–</b></div><div>Avg club<b id=ac>–</b></div><div>Best<b id=bb>–</b></div></div>
-<table><thead><tr><th>#</th><th>Time</th><th>Ball</th><th>Club</th><th>Smash</th></tr></thead><tbody id=rows><tr><td colspan=5 style="opacity:.6;padding:14px">waiting for a swing…</td></tr></tbody></table>
+<table><thead><tr><th>#</th><th>Time</th><th>Ball</th><th>Club</th><th>Smash</th><th>Carry</th></tr></thead><tbody id=rows><tr><td colspan=6 style="opacity:.6;padding:14px">waiting for a swing…</td></tr></tbody></table>
 <script>const av=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'–';
-function show(s){if(!s.shot)return;b.textContent=s.shot.ball_mph;c.textContent=s.shot.club_mph??'–';m.textContent=s.shot.smash??'–';
+function show(s){if(!s.shot)return;b.textContent=s.shot.ball_mph;c.textContent=s.shot.club_mph??'–';m.textContent=s.shot.smash??'–';cy.textContent=s.shot.carry_yd?(s.shot.carry_src==='radar estimate'?'≈':'')+s.shot.carry_yd:'–';tt.textContent=s.shot.total_yd??'–';src.textContent=s.shot.carry_src==='radar+camera'?'(camera)':s.shot.carry_yd?'(est.)':'';
 const r=s.recent||[],bs=r.map(x=>x.ball_mph),cs=r.map(x=>x.club_mph).filter(Boolean);ab.textContent=av(bs);ac.textContent=av(cs);bb.textContent=bs.length?Math.max(...bs):'–';
-rows.innerHTML=r.map((x,i)=>`<tr><td>${s.count-i}</td><td>${x.time.slice(11,16)}</td><td class=b>${(+x.ball_mph).toFixed(1)}</td><td>${x.club_mph?(+x.club_mph).toFixed(1):'–'}</td><td>${x.smash??'–'}</td></tr>`).join('')}
+rows.innerHTML=r.map((x,i)=>`<tr><td>${s.count-i}</td><td>${x.time.slice(11,16)}</td><td class=b>${(+x.ball_mph).toFixed(1)}</td><td>${x.club_mph?(+x.club_mph).toFixed(1):'–'}</td><td>${x.smash??'–'}</td><td>${x.carry_yd?(x.carry_src==='radar estimate'?'≈':'')+x.carry_yd:'–'}</td></tr>`).join('')}
 setInterval(async()=>{try{show(await (await fetch('/shot')).json());st.textContent='● listening';st.className='live'}catch(e){st.textContent='○ radar offline';st.className=''}},700)</script>"""
 
 
 def serve(port):
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            try:   # the tracer writes the camera-based distance back into this file
+                with open(os.path.join(HERE, "last_radar_shot.json")) as f:
+                    disk = json.load(f)
+                if LAST["shot"] and disk.get("epoch") == LAST["shot"].get("epoch") and disk.get("carry_src") == "radar+camera":
+                    for d in (LAST["shot"], LAST["recent"][0] if LAST["recent"] else {}):
+                        d.update(carry_yd=disk["carry_yd"], total_yd=disk["total_yd"], carry_src="radar+camera")
+            except (OSError, ValueError, KeyError):
+                pass
             body = json.dumps(LAST).encode() if self.path.startswith("/shot") else PAGE.encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json" if self.path.startswith("/shot") else "text/html")

@@ -49,3 +49,13 @@ Hit 10 balls with both running. Divide the FlightScope's average ball speed by t
 
 ## What it can't do
 Doppler radar measures speed only. **No spin, launch angle or carry** from this module – the tracer camera estimates launch and carry; spin needs a launch monitor.
+
+## Distance (radar + camera)
+`flight.py` turns ball speed and launch angle into **carry and total yards**, with Burlington's altitude (thin air adds about 6–7%).
+- **Radar + camera running:** radar ball speed + the camera's launch and side angles. Best number.
+- **Radar only:** uses a typical launch for the club (told apart by smash factor). Shown with **≈**.
+- Spin isn't measured, so it's estimated from launch and smash. Checked against TrackMan reference shots: within about 2–8 yards.
+- Set your altitude, temperature and wind in config.json under `"flight"`.
+
+Try it: `python3 flight.py 150 12 --smash 1.46` → carry and total for a 150 mph drive at 12°.
+The phone page shows carry/total, and hole-board replays show ball mph, club mph, carry and total over the clip.

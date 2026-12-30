@@ -28,6 +28,12 @@
     "min_mph": 25,
     "max_mph": 210,
     "snr_db": 12,
-    "status_port": 8081
+    "status_port": 8081,
+    "alt_ft": 4170
+  },
+  "flight": {
+    "alt_ft": 4170,
+    "temp_f": 70,
+    "wind_mph": 0
   }
 }

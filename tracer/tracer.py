@@ -38,7 +38,7 @@ def load_config(path=None):
 def upload(cfg, mp4, result, log=print):
     import requests
     url = cfg["supabase_url"].rstrip("/") + "/functions/v1/shot-upload"
-    meta = {k: result.get(k) for k in ("speed_mph", "launch_deg", "side_deg", "carry_yd", "t_land", "rms", "kind", "club_mph", "smash", "speed_src")}
+    meta = {k: result.get(k) for k in ("speed_mph", "launch_deg", "side_deg", "carry_yd", "t_land", "rms", "kind", "club_mph", "smash", "speed_src", "total_yd", "apex_ft", "spin_est", "carry_src")}
     for attempt in range(3):
         try:
             with open(mp4, "rb") as fh:
@@ -79,7 +79,27 @@ def process(cfg, frames, fps, name, log=print, send=True):
             res["speed_mph"] = rs["ball_mph"]; res["club_mph"] = rs.get("club_mph"); res["smash"] = rs.get("smash"); res["speed_src"] = "radar"
             log(f"radar: ball {rs['ball_mph']} mph" + (f", club {rs['club_mph']}" if rs.get("club_mph") else ""))
     except (OSError, ValueError, KeyError):
-        pass
+        rs = None
+    # distance: radar ball speed (or the camera's) + the camera's launch and side angles through the ball-flight model
+    try:
+        import flight
+        fl = cfg.get("flight", {})
+        launch, src_l = res.get("launch_deg"), "camera"
+        if launch is None and res.get("speed_mph"):   # camera couldn't fit a launch angle: typical launch for the club
+            sm = res.get("smash"); launch = 12 if (sm or 1.45) >= 1.43 else 13.5 if sm >= 1.37 else 17 if sm >= 1.28 else 26; src_l = "typical launch"
+        if res.get("speed_mph") and launch is not None:
+            f = flight.fly(res["speed_mph"], launch, res.get("side_deg") or 0, alt_ft=fl.get("alt_ft", 4170),
+                           temp_f=fl.get("temp_f", 70), wind_mph=fl.get("wind_mph", 0), smash=res.get("smash"))
+            if f:
+                res.update(carry_yd=f["carry_yd"], total_yd=f["total_yd"], apex_ft=f["apex_ft"], spin_est=f["spin_rpm"],
+                           side_yd=f["side_yd"], carry_src=("radar+camera" if src_l == "camera" else "radar estimate") if res.get("speed_src") == "radar" else "camera")
+                log(f"distance: {f['carry_yd']} carry, {f['total_yd']} total ({res['carry_src']})")
+                if rs is not None and time.time() - rs.get("epoch", 0) < 20:   # show it on the radar phone page too
+                    rs.update(carry_yd=f["carry_yd"], total_yd=f["total_yd"], launch_deg=res.get("launch_deg"), carry_src=res["carry_src"])
+                    with open(os.path.join(HERE, "last_radar_shot.json"), "w") as fh:
+                        json.dump(rs, fh)
+    except Exception as e:
+        log(f"distance model skipped: {e}")
     with open(out[:-4] + ".json", "w") as f:
         json.dump(res, f, indent=1)
     if send and cfg.get("device_key"):

@@ -137,6 +137,10 @@
   }
   body.club .bd-card { display: none; }
   body.club .bd-hole .n { font-size: 7vh; }
+  .replay .rstats { position: absolute; left: 50%; bottom: 14vh; transform: translateX(-50%); display: flex; gap: 4vw; background: rgba(10,20,14,.78);
+    border: 1px solid rgba(201,162,74,.6); border-radius: 14px; padding: 1.4vh 3vw; z-index: 3; }
+  .replay .rstats div { text-align: center; } .replay .rstats b { display: block; font-size: 6vh; color: #c9a24a; line-height: 1; font-variant-numeric: tabular-nums; }
+  .replay .rstats span { font-size: 1.8vh; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
 </style>
 </head>
 <body class="board">
@@ -645,8 +649,13 @@ function playNext() {
   replaying = true;
   const sp = sponsorFor(S, +x.hole), lg = sp ? logoFor(sp.name) : '';
   const d = document.createElement('div'); d.className = 'replay';
+  // radar + camera numbers for the shot, when the tee box has them
+  let m = x.meta || {}; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = {}; } }
+  const stat = (v, l) => v ? `<div><b>${esc(Math.round(v))}</b><span>${l}</span></div>` : '';
+  const stats = [stat(m.speed_mph, 'ball mph'), stat(m.club_mph, 'club mph'), stat(m.carry_yd, 'carry yd'), stat(m.total_yd, 'total yd')].join('');
   d.innerHTML = `<div class="hd">Tee shot replay · Hole ${esc(x.hole)}<small>Foretally live</small></div>
     <video muted playsinline autoplay preload="auto" src="${esc(x.url)}"></video>
+    ${stats ? `<div class="rstats">${stats}</div>` : ''}
     ${sp ? `<div class="sp" style="background:${esc(sp.color || '#2e7d32')}"><small>Replay brought to you by</small>
       ${lg ? `<img class="bar-logo" src="${esc(lg)}" alt="">` : ''} ${esc(sp.name)}</div>` : ''}`;
   document.body.appendChild(d);
