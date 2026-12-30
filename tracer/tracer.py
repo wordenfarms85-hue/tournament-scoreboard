@@ -38,7 +38,7 @@ def load_config(path=None):
 def upload(cfg, mp4, result, log=print):
     import requests
     url = cfg["supabase_url"].rstrip("/") + "/functions/v1/shot-upload"
-    meta = {k: result.get(k) for k in ("speed_mph", "launch_deg", "side_deg", "carry_yd", "t_land", "rms", "kind")}
+    meta = {k: result.get(k) for k in ("speed_mph", "launch_deg", "side_deg", "carry_yd", "t_land", "rms", "kind", "club_mph", "smash", "speed_src")}
     for attempt in range(3):
         try:
             with open(mp4, "rb") as fh:
@@ -71,6 +71,15 @@ def process(cfg, frames, fps, name, log=print, send=True):
     if not res["ok"]:
         log("ball not tracked well enough; clip kept locally, not sent")
         return res
+    # radar running too (radar.py live)? its reading beats the camera's speed estimate
+    try:
+        with open(os.path.join(HERE, "last_radar_shot.json")) as f:
+            rs = json.load(f)
+        if time.time() - rs.get("epoch", 0) < 20:
+            res["speed_mph"] = rs["ball_mph"]; res["club_mph"] = rs.get("club_mph"); res["smash"] = rs.get("smash"); res["speed_src"] = "radar"
+            log(f"radar: ball {rs['ball_mph']} mph" + (f", club {rs['club_mph']}" if rs.get("club_mph") else ""))
+    except (OSError, ValueError, KeyError):
+        pass
     with open(out[:-4] + ".json", "w") as f:
         json.dump(res, f, indent=1)
     if send and cfg.get("device_key"):

@@ -6,10 +6,28 @@
   "supabase_key": "sb_publishable_4qWz4gJaZ7bRqis-7-c7SQ_R4AN-7Hy",
   "device_key": "",
   "fps": 60,
-  "size": [1456, 1088],
+  "size": [
+    1456,
+    1088
+  ],
   "exposure_us": 800,
   "pre_secs": 1.5,
   "post_secs": 5.0,
-  "camera": { "fov_h_deg": 66, "height_m": 1.5, "behind_m": 3.0 },
-  "status_port": 8080
+  "camera": {
+    "fov_h_deg": 66,
+    "height_m": 1.5,
+    "behind_m": 3.0
+  },
+  "status_port": 8080,
+  "radar": {
+    "radar_ghz": 24.125,
+    "sample_rate": 48000,
+    "device": null,
+    "scale": 1.0,
+    "angle_deg": 0,
+    "min_mph": 25,
+    "max_mph": 210,
+    "snr_db": 12,
+    "status_port": 8081
+  }
 }
