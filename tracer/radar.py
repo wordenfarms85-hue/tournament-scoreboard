@@ -138,12 +138,13 @@ def analyse(run, cfg):
 
 
 # ---------------------------------------------------------------- saving and showing shots
-LAST = {"shot": None, "count": 0}
+LAST = {"shot": None, "count": 0, "recent": []}
 
 
 def record(shot, cfg):
     shot = dict(shot, time=datetime.now().isoformat(timespec="seconds"), epoch=time.time())
     LAST["shot"] = shot; LAST["count"] += 1
+    LAST["recent"] = ([{k: shot[k] for k in ("time", "ball_mph", "club_mph", "smash")}] + LAST["recent"])[:12]
     path = os.path.join(HERE, "radar_shots.csv")
     new = not os.path.exists(path)
     with open(path, "a", newline="") as f:
@@ -156,15 +157,24 @@ def record(shot, cfg):
     print(f"[{shot['time'][11:]}] ball {shot['ball_mph']} mph{club}", flush=True)
 
 
-PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Radar</title>
+PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Foretally radar</title>
 <style>body{margin:0;background:#0e1b14;color:#f3ead7;font-family:system-ui;text-align:center}
-.n{font-size:28vw;font-weight:800;line-height:1;color:#c9a24a}.l{opacity:.7;font-size:5vw}.row{display:flex;justify-content:space-around;margin-top:4vh}
-.s{font-size:12vw;font-weight:700}</style>
-<div style="margin-top:6vh" class=l>BALL SPEED</div><div class=n id=b>–</div><div class=l>mph</div>
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid rgba(201,162,74,.35);font-size:14px;letter-spacing:.08em}
+.top b{color:#c9a24a}.live{color:#7bd389}.n{font-size:28vw;font-weight:800;line-height:1;color:#c9a24a;font-variant-numeric:tabular-nums}
+.l{opacity:.7;font-size:4.5vw;letter-spacing:.05em}.row{display:flex;justify-content:space-around;margin-top:3vh}.s{font-size:12vw;font-weight:700;font-variant-numeric:tabular-nums}
+.avg{display:flex;justify-content:space-around;margin:3vh 14px 0;padding:10px 0;border:1px solid rgba(201,162,74,.35);border-radius:12px;font-size:4vw}
+.avg div b{display:block;font-size:6vw;color:#c9a24a}table{width:calc(100% - 28px);margin:2vh 14px 4vh;border-collapse:collapse;font-size:4vw;font-variant-numeric:tabular-nums}
+th{opacity:.6;font-weight:500;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.12)}td{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}td.b{color:#c9a24a;font-weight:700}</style>
+<div class=top><span><b>FORETALLY</b> RADAR</span><span class=live id=st>● listening</span></div>
+<div style="margin-top:4vh" class=l>BALL SPEED</div><div class=n id=b>–</div><div class=l>mph</div>
 <div class=row><div><div class=s id=c>–</div><div class=l>club mph</div></div><div><div class=s id=m>–</div><div class=l>smash</div></div></div>
-<p class=l id=t style="margin-top:4vh">waiting for a swing…</p>
-<script>setInterval(async()=>{try{const s=await (await fetch('/shot')).json();if(!s.shot)return;
-b.textContent=s.shot.ball_mph;c.textContent=s.shot.club_mph??'–';m.textContent=s.shot.smash??'–';t.textContent='shot '+s.count+' · '+s.shot.time.slice(11)}catch(e){}},700)</script>"""
+<div class=avg><div>Avg ball<b id=ab>–</b></div><div>Avg club<b id=ac>–</b></div><div>Best<b id=bb>–</b></div></div>
+<table><thead><tr><th>#</th><th>Time</th><th>Ball</th><th>Club</th><th>Smash</th></tr></thead><tbody id=rows><tr><td colspan=5 style="opacity:.6;padding:14px">waiting for a swing…</td></tr></tbody></table>
+<script>const av=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'–';
+function show(s){if(!s.shot)return;b.textContent=s.shot.ball_mph;c.textContent=s.shot.club_mph??'–';m.textContent=s.shot.smash??'–';
+const r=s.recent||[],bs=r.map(x=>x.ball_mph),cs=r.map(x=>x.club_mph).filter(Boolean);ab.textContent=av(bs);ac.textContent=av(cs);bb.textContent=bs.length?Math.max(...bs):'–';
+rows.innerHTML=r.map((x,i)=>`<tr><td>${s.count-i}</td><td>${x.time.slice(11,16)}</td><td class=b>${(+x.ball_mph).toFixed(1)}</td><td>${x.club_mph?(+x.club_mph).toFixed(1):'–'}</td><td>${x.smash??'–'}</td></tr>`).join('')}
+setInterval(async()=>{try{show(await (await fetch('/shot')).json());st.textContent='● listening';st.className='live'}catch(e){st.textContent='○ radar offline';st.className=''}},700)</script>"""
 
 
 def serve(port):
