@@ -17,8 +17,8 @@
   document.head.appendChild(css);
   const sec = document.createElement('section');
   sec.id = 'clubhouseSignup';
-  sec.innerHTML = `<h2>Join the Clubhouse</h2>
-    <p>New drops, members-only deals and the odd story from the farm. No spam – a few emails a month at most.</p>
+  sec.innerHTML = `<h2>Join the Clubhouse – get 10% off</h2>
+    <p>New drops, members-only deals and the odd story from the farm, plus 10% off your first order. No spam – a few emails a month at most.</p>
     <form><input type="email" required placeholder="you@email.com" aria-label="Email address" autocomplete="email">
       <button type="submit">Sign me up</button></form>
     <div class="msg" role="status"></div>
@@ -35,7 +35,7 @@
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'Something went wrong');
       form.style.display = 'none';
-      msg.innerHTML = '<b style="color:#c9a24a">You\'re in.</b> Watch your inbox for the next drop.';
+      msg.innerHTML = '<b style="color:#c9a24a">You\'re in.</b> Your 10% off code: <b style="font-size:20px;letter-spacing:.08em;color:#c9a24a;user-select:all">CLUBHOUSE10</b><br>Enter it at checkout on your first order.';
     } catch (err) { msg.textContent = err.message; btn.disabled = false; }
   });
 })();
