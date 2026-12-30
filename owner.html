@@ -53,6 +53,11 @@
       <div id="leagues" style="color:var(--muted)"></div>
       <p style="margin:10px 0 0"><a href="league-admin.html">Create or run a league</a></p>
     </div>
+    <div class="card">
+      <h2>Clubhouse email list</h2>
+      <div id="subs" style="color:var(--muted)">Loading…</div>
+      <div class="btns" style="margin-top:10px"><button class="ghost" onclick="exportSubs()">Download list (CSV)</button></div>
+    </div>
     <div class="card links">
       <a href="#" onclick="localStorage.removeItem('ownerKey');location.reload();return false"><b>Sign out on this device</b></a>
     </div>
@@ -74,10 +79,21 @@ async function signIn() {
   KEY = k;
   if ($('remember').checked) localStorage.setItem('ownerKey', k);
   $('login').style.display = 'none'; $('panel').style.display = '';
-  draw(r);
+  draw(r); loadSubs();
 }
 
-async function refresh() { const r = await rpc('owner_list', { p_key: KEY }); if (r.ok) draw(r); }
+async function refresh() { const r = await rpc('owner_list', { p_key: KEY }); if (r.ok) { draw(r); loadSubs(); } }
+let SUBS = [];
+async function loadSubs() {
+  const r = await rpc('owner_subscribers', { p_key: KEY }); if (!r.ok) return;
+  SUBS = r.list;
+  $('subs').innerHTML = `<b style="color:var(--text)">${r.active}</b> signed up${r.unsubscribed ? ` · ${r.unsubscribed} unsubscribed` : ''}` +
+    (r.list.length ? '<br><small>Newest: ' + r.list.slice(0, 5).map(x => escH(x.email) + ' (' + new Date(x.joined).toLocaleDateString() + ')').join(', ') + '</small>' : '');
+}
+function exportSubs() {
+  const csv = 'email,source,joined\n' + SUBS.map(x => [x.email, x.source, x.joined].map(v => '"' + String(v || '').replace(/"/g, '""') + '"').join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'clubhouse-list.csv'; a.click();
+}
 
 function draw(r) {
   const base = location.href.replace(/[^/]*$/, '');

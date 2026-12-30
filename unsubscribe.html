@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unsubscribe – Mulligan Outfitters</title><meta name="robots" content="noindex">
+<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0e1b14;color:#f1e8d6;font-family:system-ui;text-align:center;padding:20px}
+h1{font-family:Georgia,serif;color:#c9a24a}a{color:#c9a24a}</style></head>
+<body><div><img src="assets/crest.png" alt="" style="width:90px"><h1 id="h">One moment…</h1><p id="p"></p><p><a href="/">Back to Mulligan Outfitters</a></p></div>
+<script>
+(async () => {
+  const t = new URLSearchParams(location.search).get('t'), h = document.getElementById('h'), p = document.getElementById('p');
+  if (!t) { h.textContent = 'Link is missing its code'; p.textContent = 'Use the unsubscribe link at the bottom of any of our emails.'; return; }
+  try {
+    const PUB = 'sb_publishable_4qWz4gJaZ7bRqis-7-c7SQ_R4AN-7Hy';
+    const r = await fetch('https://qsbbdfmmcuyjyttgsjzj.supabase.co/rest/v1/rpc/unsubscribe', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: PUB, Authorization: 'Bearer ' + PUB }, body: JSON.stringify({ p_token: t }) });
+    if (!r.ok) throw new Error();
+    h.textContent = "You're unsubscribed"; p.textContent = "You won't get any more emails from us. Changed your mind? Sign up again anytime at the bottom of our site.";
+  } catch (e) { h.textContent = "That didn't work"; p.textContent = 'Reply to any of our emails with "unsubscribe" and we\'ll take you off by hand.'; }
+})();
+</script></body></html>
