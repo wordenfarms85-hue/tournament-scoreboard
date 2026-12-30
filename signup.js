@@ -24,6 +24,7 @@
     <div class="msg" role="status"></div>
     <small>Unsubscribe anytime with one click.</small>`;
   foot.parentNode.insertBefore(sec, foot);
+  if (location.hash === '#clubhouse') setTimeout(() => { sec.scrollIntoView({ behavior: 'smooth', block: 'center' }); sec.querySelector('input').focus({ preventScroll: true }); }, 400);
   const form = sec.querySelector('form'), msg = sec.querySelector('.msg'), btn = sec.querySelector('button');
   form.addEventListener('submit', async e => {
     e.preventDefault();
